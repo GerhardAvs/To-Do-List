@@ -1,5 +1,5 @@
 #include <iostream>
-#include <stdexcept>
+#include "ValidationException.hpp"
 #include "PriorityTask.hpp"
  
 static int failures = 0;
@@ -29,7 +29,7 @@ int main() {
     check(c.getPriority() == TaskPriority::Medium, "setPriority(std::string)");
  
     bool threw = false;
-    try { c.setPriority("urgentisima"); } catch (const std::invalid_argument&) { threw = true; }
+    try { c.setPriority("urgentisima"); } catch (const ValidationException&) { threw = true; }
     check(threw && c.getPriority() == TaskPriority::Medium, "texto invalido lanza excepcion y no cambia la prioridad");
  
     check(a.getType() == "priority", "getType() -> \"priority\"");

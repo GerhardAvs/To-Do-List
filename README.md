@@ -102,7 +102,7 @@ The model never prints: `toString()` returns the text and each interface (consol
 
 Adds a **priority level** (`Low`, `Medium`, `High`).
 
-The priority can be set with the enum value or with text (`"low"`, `"medium"`, `"high"`, or in Spanish `"baja"`, `"media"`, `"alta"`). Invalid text throws `std::invalid_argument` and leaves the priority unchanged.
+The priority can be set with the enum value or with text (`"low"`, `"medium"`, `"high"`, or in Spanish `"baja"`, `"media"`, `"alta"`). Invalid text throws `ValidationException` and leaves the priority unchanged.
 
 ### `TaskWithDate` (derived from `Task`)
 
@@ -130,7 +130,7 @@ Helper class that reads console input and never returns invalid data (numbers ou
 
 ### `MainWindow` (derived from `QMainWindow`)
 
-Main screen of the Qt version. It shows every task with `getTypeName()` and `toString()`, so the window never checks the task type: polymorphism picks the right text. Buttons: **Add**, **Change status** (Completed ↔ Pending), **Delete** (asks for confirmation), and **Export CSV**.
+Main screen of the Qt version. It shows every task with `getTypeName()` and `toString()`, so the window never checks the task type: polymorphism picks the right text. Buttons: **Add**, **Edit** (opens the selected task in `TaskDialog` to change its title, description, status, priority or due date; double-clicking a task does the same), **Delete** (asks for confirmation), and **Export CSV**.
 
 Each action is saved in the database first; the list changes only if the database accepted it. Then the action is written to `log.txt`. If the database cannot be opened when the app starts, the window shows the error and keeps working with the tasks in memory.
 
@@ -285,7 +285,7 @@ This creates the following programs inside `build/`:
 ### Qt window (`todo-gui`)
 
 * **Add** opens `TaskDialog`: choose the type (Normal, With priority, With due date), write the title and description, choose the status, and press OK.
-* **Change status** switches the selected task between Completed and Pending.
+* **Edit** opens the selected task (or double-click it) to change its title, description, status, priority or due date. The type cannot be changed.
 * **Delete** removes the selected task after asking for confirmation.
 * **Export CSV** asks for a file name and saves every task in a `.csv` file.
 * Close the window and open it again: the tasks are still there.
@@ -404,7 +404,7 @@ The project applies the fundamental principles of **Object-Oriented Programming*
 * **Separation of model and interface:** the model classes do not print; `toString()` returns text for the console or the window.
 * **Inheritance from Qt classes:** `MainWindow` derives from `QMainWindow` and `TaskDialog` from `QDialog` (overrides `accept()`).
 * **Polymorphism in the window:** each task is shown with `getTypeName()` and `toString()`.
-* **Exceptions:** `FileException` and `DatabaseException` derive from `std::runtime_error`; `TaskDialog` catches `std::invalid_argument`; every error is shown in a `QMessageBox`.
+* **Exceptions:** `FileException`, `DatabaseException` and `ValidationException` derive from `std::runtime_error`. `DatabaseManager` throws `DatabaseException` when the connection or a query fails, `FileManager` throws `FileException`, and the task classes and `TaskDialog` throw `ValidationException` for invalid data. The window catches each one by type and shows it in a `QMessageBox`; `mainGui.cpp` has a last-resort `catch` that shows any unexpected error with `QMessageBox::critical`.
 * **Overloading:** `DatabaseManager::updateStatus()` (by id or by `Task`), `TaskList::addTask(std::unique_ptr<Task>)`.
 * **Persistence:** SQLite database and CSV / log files.
 

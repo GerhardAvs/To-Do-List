@@ -1,8 +1,9 @@
 #include "TaskWithDate.hpp"
 
+#include "ValidationException.hpp"
+
 #include <iomanip>
 #include <sstream>
-#include <stdexcept>
 
 /**
  * @brief Constructs a task with a validated target date.
@@ -13,7 +14,7 @@
  * @param day Day of the target date.
  * @param month Month of the target date.
  * @param year Year of the target date.
- * @throws std::invalid_argument If the date is not valid.
+ * @throws ValidationException If the date is not valid.
  */
 TaskWithDate::TaskWithDate(
     const std::string& title,
@@ -35,7 +36,7 @@ TaskWithDate::TaskWithDate(
  * @param day Day of the target date.
  * @param month Month of the target date.
  * @param year Year of the target date.
- * @throws std::invalid_argument If the date is not valid.
+ * @throws ValidationException If the date is not valid.
  */
 TaskWithDate::TaskWithDate(
     const std::string& title,
@@ -95,11 +96,11 @@ bool isValidDate(int day, int month, int year) {
  * @param day Day value.
  * @param month Month value.
  * @param year Year value.
- * @throws std::invalid_argument If the date is not valid.
+ * @throws ValidationException If the date is not valid.
  */
 void TaskWithDate::setDate(int day, int month, int year) {
     if (!isValidDate(day, month, year)) {
-        throw std::invalid_argument("Invalid due date.");
+        throw ValidationException("date", "Invalid due date.");
     }
 
     this->day = day;

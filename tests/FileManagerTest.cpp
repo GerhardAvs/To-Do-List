@@ -99,6 +99,61 @@ int main() {
     }
     check(thrown, "logAction throws FileException when the log cannot be opened");
 
+    std::cout << "importFromCsv()\n";
+    const auto imported = files.importFromCsv(csvPath);
+    check(imported.size() == 3, "the 3 exported tasks are read back");
+    if (imported.size() == 3) {
+        check(imported[0]->getTypeName() == "Normal" &&
+              imported[0]->getDescription() == "En la tienda, la de la esquina",
+              "normal task with a comma in the description");
+
+        const auto* urgent = dynamic_cast<const PriorityTask*>(imported[1].get());
+        check(urgent != nullptr && urgent->getPriority() == TaskPriority::High &&
+              urgent->getStatus() == TaskStatus::InProgress &&
+              urgent->getDescription() == "Subir el \"proyecto\"",
+              "priority task: High, In progress, quotes kept");
+
+        const auto* exam = dynamic_cast<const TaskWithDate*>(imported[2].get());
+        check(exam != nullptr && exam->getDate() == "2026-11-26" && exam->getStatus() == TaskStatus::Completed,
+              "dated task: 2026-11-26, Completed");
+    }
+
+    const std::string spanishPath = "test_spanish.csv";
+    {
+        std::ofstream spanish(spanishPath);
+        spanish << "Prioridad,Llamar al banco,\"Linea 1\nLinea 2\",Pendiente,,alta,\n"
+                << "\n"
+                << "Con fecha limite,Pagar la renta,,Completada,,,2026-12-01\n";
+    }
+    const auto spanishTasks = files.importFromCsv(spanishPath);
+    check(spanishTasks.size() == 2 && spanishTasks[0]->getDescription() == "Linea 1\nLinea 2" &&
+              spanishTasks[1]->getStatus() == TaskStatus::Completed,
+          "file without header, Spanish names, line break inside quotes");
+
+    {
+        std::ofstream bad(spanishPath);
+        bad << "Type,Title,Description,Status,Created,Priority,Due date\n"
+            << "Normal,Bien,,Pending,,,\n"
+            << "With due date,Fecha mala,,Pending,,,2026-02-30\n";
+    }
+    thrown = false;
+    try {
+        files.importFromCsv(spanishPath);
+    } catch (const FileException& error) {
+        thrown = true;
+        std::cout << "  what(): " << error.what() << '\n';
+    }
+    check(thrown, "an invalid row throws FileException (nothing is imported)");
+
+    thrown = false;
+    try {
+        files.importFromCsv("file_that_does_not_exist.csv");
+    } catch (const FileException&) {
+        thrown = true;
+    }
+    check(thrown, "importFromCsv throws FileException when the file does not exist");
+
+    std::remove(spanishPath.c_str());
     std::remove(csvPath.c_str());
     std::remove(logPath.c_str());
     std::cout << (failures == 0 ? "\nAll checks passed\n" : "\nSome checks failed\n");

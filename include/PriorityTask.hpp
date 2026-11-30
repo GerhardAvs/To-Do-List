@@ -29,7 +29,7 @@ private:
      *
      * @param level Text typed by the user.
      * @return Matching TaskPriority.
-     * @throws std::invalid_argument If the text is not a known priority.
+     * @throws ValidationException If the text is not a known priority.
      */
     static TaskPriority stringToPriority(const std::string& level);
 
@@ -68,7 +68,7 @@ public:
      * @brief Overload: sets the priority from text typed by the user.
      *
      * @param level "low", "medium" or "high" (also "baja", "media", "alta").
-     * @throws std::invalid_argument If the text is not a known priority.
+     * @throws ValidationException If the text is not a known priority.
      */
     void setPriority(const std::string& level);
 

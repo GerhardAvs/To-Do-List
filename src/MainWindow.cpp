@@ -38,26 +38,12 @@ MainWindow::MainWindow(QWidget* parent)
  */
 void MainWindow::loadFromDatabase() {
     try {
-        this->requireDatabase(this->database.connect(), "open the database tasks.db");
-        this->requireDatabase(this->database.createTable(), "create the tasks table");
-        this->requireDatabase(this->database.loadTasks(this->taskList), "load the saved tasks");
+        this->database.connect();
+        this->database.createTable();
+        this->database.loadTasks(this->taskList);
     } catch (const DatabaseException& error) {
         this->showError(tr("Database error"),
                         std::string(error.what()) + "\n\nThe tasks will be kept only until you close the app.");
-    }
-}
-
-/**
- * @brief Throws DatabaseException when a database call returned false.
- *
- * @param ok Result of the database call.
- * @param operation What was being done, for the error message.
- * @throws DatabaseException If ok is false.
- */
-void MainWindow::requireDatabase(bool ok, const std::string& operation) const {
-    if (!ok) {
-        const std::string driverError = this->database.lastError().trimmed().toStdString();
-        throw DatabaseException(operation, driverError.empty() ? "the database is not open" : driverError);
     }
 }
 
@@ -103,13 +89,13 @@ void MainWindow::buildUi() {
     this->emptyLabel->setAlignment(Qt::AlignCenter);
 
     this->addButton = new QPushButton(tr("Add"), central);
-    this->toggleStatusButton = new QPushButton(tr("Change status"), central);
+    this->editButton = new QPushButton(tr("Edit"), central);
     this->deleteButton = new QPushButton(tr("Delete"), central);
     this->exportButton = new QPushButton(tr("Export CSV"), central);
 
     auto* buttonRow = new QHBoxLayout();
     buttonRow->addWidget(this->addButton);
-    buttonRow->addWidget(this->toggleStatusButton);
+    buttonRow->addWidget(this->editButton);
     buttonRow->addWidget(this->deleteButton);
     buttonRow->addStretch();
     buttonRow->addWidget(this->exportButton);
@@ -122,7 +108,9 @@ void MainWindow::buildUi() {
     this->setCentralWidget(central);
 
     connect(this->addButton, &QPushButton::clicked, this, &MainWindow::addTask);
-    connect(this->toggleStatusButton, &QPushButton::clicked, this, &MainWindow::toggleStatus);
+    connect(this->editButton, &QPushButton::clicked, this, &MainWindow::editTask);
+    // Double-clicking a task also opens it for editing.
+    connect(this->taskListWidget, &QListWidget::itemDoubleClicked, this, &MainWindow::editTask);
     connect(this->deleteButton, &QPushButton::clicked, this, &MainWindow::deleteTask);
     connect(this->exportButton, &QPushButton::clicked, this, &MainWindow::exportCsv);
     connect(this->taskListWidget, &QListWidget::currentRowChanged, this, &MainWindow::updateButtons);
@@ -179,7 +167,7 @@ void MainWindow::addTask() {
     // Save first: the task only appears in the list if the database accepted it.
     if (this->database.isOpen()) {
         try {
-            this->requireDatabase(this->database.saveTask(*task), "save the task");
+            this->database.saveTask(*task);
         } catch (const DatabaseException& error) {
             this->showError(tr("Database error"), error.what());
             return;
@@ -195,30 +183,43 @@ void MainWindow::addTask() {
 }
 
 /**
- * @brief Marks the selected task as completed, or as pending if it was completed.
+ * @brief Opens TaskDialog filled with the selected task so every field can be changed.
+ *
+ * The task type cannot be changed. The edited copy is saved in the database
+ * first, so the task in the list only changes if the database accepted it.
  */
-void MainWindow::toggleStatus() {
+void MainWindow::editTask() {
     Task* task = this->taskList.getTask(this->selectedIndex());
 
     if (task == nullptr) {
         return;
     }
 
-    const TaskStatus newStatus =
-        task->getStatus() == TaskStatus::Completed ? TaskStatus::Pending : TaskStatus::Completed;
+    TaskDialog dialog(*task, this);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    std::unique_ptr<Task> edited = dialog.takeTask();
+    if (!edited) {
+        return;
+    }
+
+    // The copy must point to the same row so updateTask() changes this task.
+    edited->setId(task->getId());
 
     if (this->database.isOpen()) {
         try {
-            this->requireDatabase(this->database.updateStatus(task->getId(), newStatus),
-                                  "update the status of the task");
+            this->database.updateTask(*edited);
         } catch (const DatabaseException& error) {
             this->showError(tr("Database error"), error.what());
             return;
         }
     }
 
-    this->taskList.updateTaskStatus(this->selectedIndex(), newStatus);
-    this->writeLog(newStatus == TaskStatus::Completed ? LogAction::Completed : LogAction::Reopened, *task);
+    TaskDialog::copyData(*edited, *task);
+    this->writeLog(LogAction::Edited, *task);
     this->refreshList();
 }
 
@@ -244,7 +245,7 @@ void MainWindow::deleteTask() {
 
     if (this->database.isOpen()) {
         try {
-            this->requireDatabase(this->database.deleteTask(task->getId()), "delete the task");
+            this->database.deleteTask(task->getId());
         } catch (const DatabaseException& error) {
             this->showError(tr("Database error"), error.what());
             return;
@@ -282,7 +283,7 @@ void MainWindow::exportCsv() {
 void MainWindow::updateButtons() {
     const bool hasSelection = this->selectedIndex() >= 0;
 
-    this->toggleStatusButton->setEnabled(hasSelection);
+    this->editButton->setEnabled(hasSelection);
     this->deleteButton->setEnabled(hasSelection);
 }
 

@@ -1,6 +1,7 @@
 #include "TaskList.hpp"
 
-#include <stdexcept>
+#include "ValidationException.hpp"
+
 #include <utility>
 
 /**
@@ -205,7 +206,7 @@ bool TaskList::updateTaskDate(int index, int day, int month, int year) {
 
     try {
         task->setDate(day, month, year);
-    } catch (const std::invalid_argument&) {
+    } catch (const ValidationException&) {
         return false;
     }
 

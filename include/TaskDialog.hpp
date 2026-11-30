@@ -64,6 +64,17 @@ public:
      */
     void applyTo(Task& task) const;
 
+    /**
+     * @brief Copies title, description, status, priority and due date from one task to another.
+     *
+     * Keeps the id and the creation date of the target. Priority and date are
+     * copied only when both tasks have them.
+     *
+     * @param source Task with the new values.
+     * @param target Task that receives them.
+     */
+    static void copyData(const Task& source, Task& target);
+
 protected:
     /**
      * @brief Overrides QDialog::accept(): validates before closing.
@@ -102,7 +113,7 @@ private:
      * @brief Builds the task from the current fields.
      *
      * @return The new task.
-     * @throws std::invalid_argument If any value is not valid.
+     * @throws ValidationException If any value is not valid.
      */
     std::unique_ptr<Task> buildTaskFromFields() const;
 };

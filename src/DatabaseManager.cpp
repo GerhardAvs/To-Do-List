@@ -1,5 +1,6 @@
 #include "DatabaseManager.hpp"
 
+#include "DatabaseException.hpp"
 #include "PriorityTask.hpp"
 #include "TaskWithDate.hpp"
 
@@ -77,6 +78,31 @@ bool parseIsoDate(const QString& dateStr, int& day, int& month, int& year) {
     return isValidDate(day, month, year);
 }
 
+/**
+ * @brief Throws DatabaseException with the error text of a failed query.
+ *
+ * @param operation What was being done (for example "save the task").
+ * @param query Query that failed.
+ * @throws DatabaseException Always.
+ */
+[[noreturn]] void throwQueryError(const string& operation, const QSqlQuery& query) {
+    throw DatabaseException(operation, query.lastError().text().trimmed().toStdString());
+}
+
+/**
+ * @brief Throws DatabaseException when an UPDATE or DELETE touched no row.
+ *
+ * @param operation What was being done.
+ * @param query Query already executed.
+ * @param taskId Id that was searched.
+ * @throws DatabaseException If no row was affected.
+ */
+void requireAffectedRow(const string& operation, const QSqlQuery& query, int taskId) {
+    if (query.numRowsAffected() <= 0) {
+        throw DatabaseException(operation, "there is no task with id " + to_string(taskId));
+    }
+}
+
 }  // namespace
 
 DatabaseManager::DatabaseManager(const QString& dbPath, const QString& connName)
@@ -93,11 +119,15 @@ DatabaseManager::~DatabaseManager() {
     disconnect();
 }
 
-bool DatabaseManager::connect() {
+void DatabaseManager::connect() {
     if (db.isOpen()) {
-        return true;
+        return;
     }
-    return db.open();
+
+    if (!db.open()) {
+        throw DatabaseException("open the database " + db.databaseName().toStdString(),
+                                db.lastError().text().trimmed().toStdString());
+    }
 }
 
 void DatabaseManager::disconnect() {
@@ -110,10 +140,20 @@ bool DatabaseManager::isOpen() const {
     return db.isOpen();
 }
 
-bool DatabaseManager::createTable() {
-    if (!db.isOpen() && !connect()) {
-        return false;
+/**
+ * @brief Throws DatabaseException when the database is not open.
+ *
+ * @param operation What was going to be done.
+ * @throws DatabaseException If the database is closed.
+ */
+void DatabaseManager::requireOpen(const string& operation) const {
+    if (!db.isOpen()) {
+        throw DatabaseException(operation, "the database is not open");
     }
+}
+
+void DatabaseManager::createTable() {
+    connect();
 
     QSqlQuery query(db);
     const QString sql = R"(
@@ -128,17 +168,17 @@ bool DatabaseManager::createTable() {
         );
     )";
 
-    return query.exec(sql);
+    if (!query.exec(sql)) {
+        throwQueryError("create the tasks table", query);
+    }
 }
 
-bool DatabaseManager::loadTasks(TaskList& taskList) const {
-    if (!db.isOpen()) {
-        return false;
-    }
+void DatabaseManager::loadTasks(TaskList& taskList) const {
+    requireOpen("load the saved tasks");
 
     QSqlQuery query(db);
     if (!query.exec("SELECT id, type, title, description, completed, due_date, priority FROM tasks ORDER BY id ASC")) {
-        return false;
+        throwQueryError("load the saved tasks", query);
     }
 
     while (query.next()) {
@@ -170,7 +210,9 @@ bool DatabaseManager::loadTasks(TaskList& taskList) const {
         taskList.getTasks().back()->setId(query.value(0).toInt());
     }
 
-    return query.lastError().type() == QSqlError::NoError;
+    if (query.lastError().type() != QSqlError::NoError) {
+        throwQueryError("load the saved tasks", query);
+    }
 }
 
 QString DatabaseManager::lastError() const {
@@ -191,12 +233,10 @@ QString DatabaseManager::lastError() const {
  * layer, so checking the real type with dynamic_cast is allowed here.
  *
  * @param task Task to save; after the call task.getId() returns its row id.
- * @return True when the task was saved; on failure lastError() explains why.
+ * @throws DatabaseException If the database is closed or the insert fails.
  */
-bool DatabaseManager::saveTask(Task& task) {
-    if (!db.isOpen()) {
-        return false;
-    }
+void DatabaseManager::saveTask(Task& task) {
+    requireOpen("save the task");
 
     QSqlQuery query(db);
     query.prepare(
@@ -222,11 +262,10 @@ bool DatabaseManager::saveTask(Task& task) {
     query.bindValue(":priority", priority);
 
     if (!query.exec()) {
-        return false;
+        throwQueryError("save the task", query);
     }
 
     task.setId(query.lastInsertId().toInt());
-    return true;
 }
 
 /**
@@ -234,41 +273,42 @@ bool DatabaseManager::saveTask(Task& task) {
  *
  * @param taskId Row id of the task (Task::getId()).
  * @param status New status.
- * @return True when a row with that id was updated.
+ * @throws DatabaseException If the query fails or no row has that id.
  */
-bool DatabaseManager::updateStatus(int taskId, TaskStatus status) {
-    if (!db.isOpen()) {
-        return false;
-    }
+void DatabaseManager::updateStatus(int taskId, TaskStatus status) {
+    const string operation = "update the status of the task";
+    requireOpen(operation);
 
     QSqlQuery query(db);
     query.prepare("UPDATE tasks SET completed = :completed WHERE id = :id");
     query.bindValue(":completed", statusToDbValue(status));
     query.bindValue(":id", taskId);
 
-    return query.exec() && query.numRowsAffected() > 0;
+    if (!query.exec()) {
+        throwQueryError(operation, query);
+    }
+    requireAffectedRow(operation, query, taskId);
 }
 
 /**
  * @brief Overload: saves the current status of a task already in the database.
  *
  * @param task Task whose getId() and getStatus() are used.
- * @return True when a row with that id was updated.
+ * @throws DatabaseException If the query fails or no row has that id.
  */
-bool DatabaseManager::updateStatus(const Task& task) {
-    return updateStatus(task.getId(), task.getStatus());
+void DatabaseManager::updateStatus(const Task& task) {
+    updateStatus(task.getId(), task.getStatus());
 }
 
 /**
  * @brief Saves every field of a task already in the database.
  *
  * @param task Task whose getId() points to its row.
- * @return True when a row with that id was updated.
+ * @throws DatabaseException If the query fails or no row has that id.
  */
-bool DatabaseManager::updateTask(const Task& task) {
-    if (!db.isOpen()) {
-        return false;
-    }
+void DatabaseManager::updateTask(const Task& task) {
+    const string operation = "update the task";
+    requireOpen(operation);
 
     QSqlQuery query(db);
     query.prepare(
@@ -293,23 +333,28 @@ bool DatabaseManager::updateTask(const Task& task) {
     query.bindValue(":priority", priority);
     query.bindValue(":id", task.getId());
 
-    return query.exec() && query.numRowsAffected() > 0;
+    if (!query.exec()) {
+        throwQueryError(operation, query);
+    }
+    requireAffectedRow(operation, query, task.getId());
 }
 
 /**
  * @brief Deletes a saved task.
  *
  * @param taskId Row id of the task (Task::getId()).
- * @return True when a row with that id was deleted.
+ * @throws DatabaseException If the query fails or no row has that id.
  */
-bool DatabaseManager::deleteTask(int taskId) {
-    if (!db.isOpen()) {
-        return false;
-    }
+void DatabaseManager::deleteTask(int taskId) {
+    const string operation = "delete the task";
+    requireOpen(operation);
 
     QSqlQuery query(db);
     query.prepare("DELETE FROM tasks WHERE id = :id");
     query.bindValue(":id", taskId);
 
-    return query.exec() && query.numRowsAffected() > 0;
+    if (!query.exec()) {
+        throwQueryError(operation, query);
+    }
+    requireAffectedRow(operation, query, taskId);
 }

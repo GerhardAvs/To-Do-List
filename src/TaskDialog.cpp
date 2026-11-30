@@ -2,6 +2,7 @@
 
 #include "PriorityTask.hpp"
 #include "TaskWithDate.hpp"
+#include "ValidationException.hpp"
 
 #include <QComboBox>
 #include <QDate>
@@ -14,7 +15,6 @@
 #include <QPlainTextEdit>
 #include <QVBoxLayout>
 
-#include <stdexcept>
 #include <utility>
 
 namespace {
@@ -146,7 +146,7 @@ void TaskDialog::onTypeChanged(int index) {
  * @brief Builds the task from the current fields.
  *
  * @return The new task.
- * @throws std::invalid_argument If any value is not valid.
+ * @throws ValidationException If any value is not valid.
  */
 std::unique_ptr<Task> TaskDialog::buildTaskFromFields() const {
     const std::string title = this->titleEdit->text().trimmed().toStdString();
@@ -155,7 +155,7 @@ std::unique_ptr<Task> TaskDialog::buildTaskFromFields() const {
     const QString type = this->typeCombo->currentData().toString();
 
     if (title.empty()) {
-        throw std::invalid_argument("The title cannot be empty.");
+        throw ValidationException("title", "The title cannot be empty.");
     }
 
     if (type == typePriority) {
@@ -165,7 +165,7 @@ std::unique_ptr<Task> TaskDialog::buildTaskFromFields() const {
 
     if (type == typeDate) {
         const QDate date = this->dateEdit->date();
-        // The TaskWithDate constructor throws std::invalid_argument for an invalid date.
+        // The TaskWithDate constructor throws ValidationException for an invalid date.
         return std::make_unique<TaskWithDate>(title, description, status, date.day(), date.month(), date.year());
     }
 
@@ -178,7 +178,7 @@ std::unique_ptr<Task> TaskDialog::buildTaskFromFields() const {
 void TaskDialog::accept() {
     try {
         this->createdTask = this->buildTaskFromFields();
-    } catch (const std::invalid_argument& error) {
+    } catch (const ValidationException& error) {
         QMessageBox::warning(this, tr("Invalid data"), QString::fromStdString(error.what()));
         this->titleEdit->setFocus();
         return;  // Stay open.
@@ -206,18 +206,28 @@ void TaskDialog::applyTo(Task& task) const {
         return;
     }
 
-    task.setTitle(this->createdTask->getTitle());
-    task.setDescription(this->createdTask->getDescription());
-    task.setStatus(this->createdTask->getStatus());
+    copyData(*this->createdTask, task);
+}
 
-    auto* target = dynamic_cast<PriorityTask*>(&task);
-    const auto* source = dynamic_cast<const PriorityTask*>(this->createdTask.get());
-    if (target != nullptr && source != nullptr) {
-        target->setPriority(source->getPriority());
+/**
+ * @brief Copies the editable data of a task into another one.
+ *
+ * @param source Task with the new values.
+ * @param target Task that receives them; its id and creation date are kept.
+ */
+void TaskDialog::copyData(const Task& source, Task& target) {
+    target.setTitle(source.getTitle());
+    target.setDescription(source.getDescription());
+    target.setStatus(source.getStatus());
+
+    auto* priorityTarget = dynamic_cast<PriorityTask*>(&target);
+    const auto* prioritySource = dynamic_cast<const PriorityTask*>(&source);
+    if (priorityTarget != nullptr && prioritySource != nullptr) {
+        priorityTarget->setPriority(prioritySource->getPriority());
     }
 
-    auto* dateTarget = dynamic_cast<TaskWithDate*>(&task);
-    const auto* dateSource = dynamic_cast<const TaskWithDate*>(this->createdTask.get());
+    auto* dateTarget = dynamic_cast<TaskWithDate*>(&target);
+    const auto* dateSource = dynamic_cast<const TaskWithDate*>(&source);
     if (dateTarget != nullptr && dateSource != nullptr) {
         dateTarget->setDate(dateSource->getDay(), dateSource->getMonth(), dateSource->getYear());
     }

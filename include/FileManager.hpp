@@ -14,11 +14,12 @@ enum class LogAction {
     Added,
     Completed,
     Reopened,
+    Edited,
     Deleted
 };
 
 /**
- * @brief File functions of the app: CSV export and the action log.
+ * @brief File functions of the app: CSV export and import, and the action log.
  *
  * Uses std::ofstream, so it has no Qt dependency and lives in the model library.
  * Every function throws FileException when its file cannot be opened.
@@ -49,6 +50,21 @@ public:
     void exportToCsv(const std::vector<std::unique_ptr<Task>>& tasks, const std::string& filePath) const;
 
     /**
+     * @brief Reads a .csv file with the same columns that exportToCsv() writes.
+     *
+     * The header row and the UTF-8 BOM are optional. Type, status and priority
+     * are accepted in English or Spanish ("Pending" / "Pendiente", "High" / "Alta").
+     * The Created column is ignored: imported tasks get the current date.
+     * If any row is invalid nothing is returned, so a bad file never adds
+     * half of its tasks.
+     *
+     * @param filePath Path of the .csv file to read.
+     * @return The tasks of the file, in the same order.
+     * @throws FileException If the file cannot be opened or a row is not valid.
+     */
+    std::vector<std::unique_ptr<Task>> importFromCsv(const std::string& filePath) const;
+
+    /**
      * @brief Appends one line with date, time, action and task to the log file.
      *
      * Example: "2026-11-25 20:31:07 | ADDED | Comprar pan (Normal)".
@@ -71,7 +87,7 @@ public:
  * @brief Converts a LogAction into the word written in the log.
  *
  * @param action Action to convert.
- * @return "ADDED", "COMPLETED", "REOPENED" or "DELETED".
+ * @return "ADDED", "COMPLETED", "REOPENED", "EDITED" or "DELETED".
  */
 std::string logActionToString(LogAction action);
 

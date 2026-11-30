@@ -33,7 +33,7 @@ public:
      * @param day Day of the target date.
      * @param month Month of the target date.
      * @param year Year of the target date.
-     * @throws std::invalid_argument If the date is not valid.
+     * @throws ValidationException If the date is not valid.
      */
     TaskWithDate(
         const std::string& title,
@@ -52,7 +52,7 @@ public:
      * @param day Day of the target date.
      * @param month Month of the target date.
      * @param year Year of the target date.
-     * @throws std::invalid_argument If the date is not valid.
+     * @throws ValidationException If the date is not valid.
      */
     TaskWithDate(
         const std::string& title,
@@ -70,7 +70,7 @@ public:
      * @param day Day value.
      * @param month Month value.
      * @param year Year value.
-     * @throws std::invalid_argument If the date is not valid.
+     * @throws ValidationException If the date is not valid.
      */
     void setDate(int day, int month, int year);
 

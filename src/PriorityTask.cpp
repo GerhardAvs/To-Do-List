@@ -1,8 +1,9 @@
 #include "PriorityTask.hpp"
 
+#include "ValidationException.hpp"
+
 #include <algorithm>
 #include <cctype>
-#include <stdexcept>
 
 /**
  * @brief Converts text such as "high" or "alta" into a TaskPriority.
@@ -11,7 +12,7 @@
  *
  * @param level Text typed by the user.
  * @return Matching TaskPriority.
- * @throws std::invalid_argument If the text is not a known priority.
+ * @throws ValidationException If the text is not a known priority.
  */
 TaskPriority PriorityTask::stringToPriority(const std::string& level) {
     const auto isNotSpace = [](unsigned char c) {
@@ -39,7 +40,7 @@ TaskPriority PriorityTask::stringToPriority(const std::string& level) {
         return TaskPriority::High;
     }
 
-    throw std::invalid_argument("Invalid priority: \"" + level + "\"");
+    throw ValidationException("priority", "Invalid priority: \"" + level + "\"");
 }
 
 /**
@@ -98,7 +99,7 @@ void PriorityTask::setPriority(TaskPriority priority) {
  * @brief Overload: sets the priority from text typed by the user.
  *
  * @param level "low", "medium" or "high" (also "baja", "media", "alta").
- * @throws std::invalid_argument If the text is not a known priority.
+ * @throws ValidationException If the text is not a known priority.
  */
 void PriorityTask::setPriority(const std::string& level) {
     this->priority = stringToPriority(level);

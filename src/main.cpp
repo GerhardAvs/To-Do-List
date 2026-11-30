@@ -1,3 +1,4 @@
+#include "DatabaseException.hpp"
 #include "DatabaseManager.hpp"
 #include "InputValidator.hpp"
 #include "Menu.hpp"
@@ -10,15 +11,22 @@
 #include <string>
 
 /**
- * @brief Shows a warning when a database call fails (the console keeps running).
+ * @brief Runs a database call and shows a warning if it throws (the console keeps running).
  *
  * @param menu     Menu used to print the message.
- * @param database Database that reported the error.
- * @param ok       Result of the database call.
+ * @param database Database used by the call; nothing is done if it is closed.
+ * @param call     Database operation to run.
  */
-void reportDatabaseResult(Menu& menu, const DatabaseManager& database, bool ok) {
-    if (database.isOpen() && !ok) {
-        menu.showMessage(">> Database warning: " + database.lastError().toStdString());
+template <typename Call>
+void runDatabaseCall(Menu& menu, const DatabaseManager& database, Call call) {
+    if (!database.isOpen()) {
+        return;
+    }
+
+    try {
+        call();
+    } catch (const DatabaseException& error) {
+        menu.showMessage(">> Database warning: " + std::string(error.what()));
     }
 }
 
@@ -55,9 +63,7 @@ void registerCreateOption(Menu& menu, TaskList& taskList, DatabaseManager& datab
         }
 
         if (created) {
-            if (database.isOpen()) {
-                reportDatabaseResult(menu, database, database.saveTask(*taskList.getTasks().back()));
-            }
+            runDatabaseCall(menu, database, [&]() { database.saveTask(*taskList.getTasks().back()); });
             menu.showMessage("\n>> Task created successfully.");
         } else {
             menu.showMessage("\n>> Could not create the task.");
@@ -122,9 +128,7 @@ void registerUpdateOption(Menu& menu, TaskList& taskList, DatabaseManager& datab
             updated = taskList.updateTaskDate(index, day, month, year) && updated;
         }
 
-        if (database.isOpen()) {
-            reportDatabaseResult(menu, database, database.updateTask(*taskList.getTask(index)));
-        }
+        runDatabaseCall(menu, database, [&]() { database.updateTask(*taskList.getTask(index)); });
 
         if (updated) {
             menu.showMessage("\n>> Task updated successfully.");
@@ -153,8 +157,8 @@ void registerDeleteOption(Menu& menu, TaskList& taskList, DatabaseManager& datab
         const int index = menu.askTaskIndex(taskList);
         const Task* task = taskList.getTask(index);
 
-        if (task != nullptr && database.isOpen()) {
-            reportDatabaseResult(menu, database, database.deleteTask(task->getId()));
+        if (task != nullptr) {
+            runDatabaseCall(menu, database, [&]() { database.deleteTask(task->getId()); });
         }
 
         if (taskList.deleteTask(index)) {
@@ -194,10 +198,12 @@ int main(int argc, char* argv[]) {
     bool running = true;
 
     DatabaseManager dbManager("tasks.db");
-    if (dbManager.connect() && dbManager.createTable()) {
+    try {
+        dbManager.connect();
+        dbManager.createTable();
         dbManager.loadTasks(taskList);
-    } else {
-        std::cerr << ">> Database warning: " << dbManager.lastError().toStdString() << std::endl;
+    } catch (const DatabaseException& error) {
+        std::cerr << ">> Database warning: " << error.what() << std::endl;
     }
 
     registerCreateOption(menu, taskList, dbManager);

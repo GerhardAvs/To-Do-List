@@ -16,9 +16,9 @@ class QPushButton;
 /**
  * @brief Main screen of the application. Shows every task of every type.
  *
- * It inherits from QMainWindow. Each task is shown through its virtual
- * methods (getTypeName() and toString()), so the window never checks the
- * task type with if or switch: polymorphism picks the right text.
+ * It inherits from QMainWindow. Each row is drawn by TaskItemDelegate as a
+ * card with the title, the description and a pill with the status and, for
+ * priority or dated tasks, the priority or the due date.
  *
  * Every change is saved in the SQLite database (tasks.db) and written to the
  * log (log.txt). Errors are shown in a QMessageBox and never close the app.
@@ -43,19 +43,27 @@ public:
 
 private slots:
     /**
-     * @brief Opens TaskDialog and stores the new task when the user presses OK.
+     * @brief Opens TaskDialog and stores the new task when the user presses Save.
      */
     void addTask();
 
     /**
-     * @brief Marks the selected task as completed, or as pending if it was completed.
+     * @brief Opens TaskDialog filled with the selected task so every field can be changed.
+     *
+     * The changes are saved in the database first; the list only changes if
+     * the database accepted them.
      */
-    void toggleStatus();
+    void editTask();
 
     /**
      * @brief Deletes the selected task after asking for confirmation.
      */
     void deleteTask();
+
+    /**
+     * @brief Asks for a .csv file, reads its tasks and saves them in the database.
+     */
+    void importCsv();
 
     /**
      * @brief Asks for a file name and exports every task to CSV.
@@ -73,9 +81,11 @@ private:
     FileManager files;
 
     QListWidget* taskListWidget = nullptr;
+    QLabel* countLabel = nullptr;
     QPushButton* addButton = nullptr;
-    QPushButton* toggleStatusButton = nullptr;
+    QPushButton* editButton = nullptr;
     QPushButton* deleteButton = nullptr;
+    QPushButton* importButton = nullptr;
     QPushButton* exportButton = nullptr;
     QLabel* emptyLabel = nullptr;
 
@@ -90,15 +100,6 @@ private:
      * If something fails it shows the error and the app keeps working in memory.
      */
     void loadFromDatabase();
-
-    /**
-     * @brief Throws DatabaseException when a database call returned false.
-     *
-     * @param ok Result of the database call.
-     * @param operation What was being done, for the error message.
-     * @throws DatabaseException If ok is false.
-     */
-    void requireDatabase(bool ok, const std::string& operation) const;
 
     /**
      * @brief Writes one line in the log; a FileException is shown, not propagated.
