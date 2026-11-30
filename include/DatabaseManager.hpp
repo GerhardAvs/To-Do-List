@@ -50,6 +50,17 @@ public:
     bool updateStatus(const Task& task);
 
     /**
+     * @brief Saves every field of a task already in the database.
+     *
+     * Updates title, description, status, priority and due date, so an
+     * edited task looks the same after reopening the application.
+     *
+     * @param task Task whose getId() points to its row.
+     * @return True when a row with that id was updated.
+     */
+    bool updateTask(const Task& task);
+
+    /**
      * @brief Deletes a saved task (Daniel).
      *
      * @param taskId Row id of the task (Task::getId()).

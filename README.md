@@ -1,6 +1,6 @@
 # 📝 C++ To-Do List
 
-Console application developed in **C++** to manage a task list using object-oriented programming.
+Application developed in **C++** to manage a task list using object-oriented programming. It has a **console** version and a **Qt 6 desktop** version that share the same model classes.
 
 This project is developed throughout the semester in **3 phases**, progressively incorporating concepts such as OOP, inheritance, polymorphism, data persistence, file handling, databases, and exception handling.
 
@@ -8,7 +8,7 @@ This project is developed throughout the semester in **3 phases**, progressively
 
 ## 🚀 Overview
 
-The project consists of building a **To-Do List application** that allows users to manage their activities through a console interface.
+The project consists of building a **To-Do List application** that allows users to manage their activities through a console interface and, since Phase 3, through a Qt window.
 
 ### Project Phases
 
@@ -16,7 +16,7 @@ The project consists of building a **To-Do List application** that allows users 
 | ----------- | ------------------------------------------ | -------------- | ----------------- | ----- |
 | **Phase 1** | OOP fundamentals and in-memory CRUD        | 🟢 Done        | Sep 18th          | 94%   |
 | **Phase 2** | Inheritance, polymorphism, and overloading | 🟢 Done        | Oct 22nd          | —     |
-| **Phase 3** | Database, file handling, and exceptions    | ⚪ Pending     | Nov 26th          | —     |
+| **Phase 3** | Database, file handling, and exceptions    | 🟢 Done        | Nov 26th          | —     |
 
 ---
 
@@ -49,6 +49,29 @@ In the second phase, the application supports **different types of tasks** that 
 
 ---
 
+# 📌 Phase 3 — Qt, Database, Files, and Exceptions
+
+In the third phase, the model is separated from the console and new classes add a graphical interface, a database, and file handling.
+
+## Features
+
+* 🪟 Qt desktop window (`MainWindow`) that lists every task and lets you add, change the status of, delete, and export tasks.
+* 📝 Dialog to create or edit a task (`TaskDialog`), showing the priority or due date field only for the type that has it.
+* 🗄️ SQLite database (`DatabaseManager`): creates the `tasks` table, loads every task with its type, and saves, updates the status of, and deletes tasks.
+* 📄 CSV export that Excel can open (`FileManager::exportToCsv()`).
+* 🧾 Action log in `log.txt` with date, time, action, and task (`FileManager::logAction()`).
+* ⚠️ `FileException` and `DatabaseException` when a file or the database fails. The window shows the error in a `QMessageBox` and keeps running.
+
+## Persistence
+
+Both programs use the same `tasks.db`:
+
+* When the app opens, it loads every saved task with its type, status, priority, and due date.
+* Adding, changing the status of, and deleting a task updates the database at once, so closing and reopening the app keeps every change.
+* The console also saves the edited title, description, priority, and due date (`DatabaseManager::updateTask()`).
+
+---
+
 # 🏗️ Project Design
 
 ### Class Hierarchy
@@ -73,6 +96,8 @@ Its main attributes are private in order to apply **encapsulation**:
 
 It declares the virtual methods `getTypeName()`, `getType()` and `toString()`, which the derived classes override, and a virtual destructor for correct polymorphic cleanup.
 
+The model never prints: `toString()` returns the text and each interface (console or Qt window) decides where to show it. Since Phase 3 each task also stores its database `id` (`-1` while it is not saved).
+
 ### `PriorityTask` (derived from `Task`)
 
 Adds a **priority level** (`Low`, `Medium`, `High`).
@@ -93,6 +118,7 @@ Its responsibilities include:
 * Updating title, description, status, priority, and date.
 * Deleting tasks.
 * Checking the type of a stored task.
+* Storing an already built task (`addTask(std::unique_ptr<Task>)`), used by the Qt window.
 
 ### `Menu`
 
@@ -101,6 +127,37 @@ Console interface of the application. It handles every prompt and every print. E
 ### `InputValidator`
 
 Helper class that reads console input and never returns invalid data (numbers out of range, empty text, letters instead of numbers, etc.). If the input is closed (`Ctrl+D` / `Ctrl+Z`), it throws `InputClosedError` so the program exits cleanly.
+
+### `MainWindow` (derived from `QMainWindow`)
+
+Main screen of the Qt version. It shows every task with `getTypeName()` and `toString()`, so the window never checks the task type: polymorphism picks the right text. Buttons: **Add**, **Change status** (Completed ↔ Pending), **Delete** (asks for confirmation), and **Export CSV**.
+
+Each action is saved in the database first; the list changes only if the database accepted it. Then the action is written to `log.txt`. If the database cannot be opened when the app starts, the window shows the error and keeps working with the tasks in memory.
+
+### `TaskDialog` (derived from `QDialog`)
+
+Form to create or edit a task. It overrides `accept()` to validate the data: if the title is empty or the date is invalid, it shows a warning and stays open. `takeTask()` returns the new task and `applyTo()` copies the changes to an existing one.
+
+### `DatabaseManager`
+
+Uses **QtSql** with **SQLite** (`tasks.db`). Every query uses `prepare()` + `bindValue()`, never text concatenation.
+
+* `connect()` / `createTable()`: opens the database and creates the `tasks` table.
+* `loadTasks()`: rebuilds each task with its real type, status, priority, due date, and id.
+* `saveTask()`, `updateStatus()`, `updateTask()`, `deleteTask()`: insert, change the status or every field of, and delete a task by its id.
+
+### `FileManager` and `FileException`
+
+`FileManager` uses `std::ofstream`, so it has no Qt dependency.
+
+* `exportToCsv()`: writes every task to a `.csv` file with a UTF-8 BOM and quoted fields when needed.
+* `logAction()`: appends a line like `2026-11-25 20:31:07 | ADDED | Buy bread (Normal)` to `log.txt`.
+
+Both throw `FileException` (derived from `std::runtime_error`) with the path of the file that failed.
+
+### `DatabaseException`
+
+Derived from `std::runtime_error`. `MainWindow` throws it when a database call fails, with the operation and the SQLite error, and catches it to show the message in a `QMessageBox`.
 
 ---
 
@@ -112,6 +169,7 @@ To-Do-List/
 ├── README.md
 ├── LICENSE
 ├── .gitignore
+├── CMakeLists.txt
 │
 ├── docs/
 │   ├── documentation/
@@ -122,24 +180,38 @@ To-Do-List/
 │       └── kanban.md
 │
 ├── include/
+│   ├── DatabaseException.hpp
+│   ├── DatabaseManager.hpp
+│   ├── FileException.hpp
+│   ├── FileManager.hpp
 │   ├── InputValidator.hpp
+│   ├── MainWindow.hpp
 │   ├── Menu.hpp
 │   ├── PriorityTask.hpp
 │   ├── Task.hpp
+│   ├── TaskDialog.hpp
 │   ├── TaskList.hpp
 │   └── TaskWithDate.hpp
 │
 ├── src/
+│   ├── DatabaseManager.cpp
+│   ├── FileManager.cpp
 │   ├── InputValidator.cpp
+│   ├── MainWindow.cpp
 │   ├── Menu.cpp
 │   ├── PriorityTask.cpp
 │   ├── Task.cpp
+│   ├── TaskDialog.cpp
 │   ├── TaskList.cpp
 │   ├── TaskWithDate.cpp
-│   └── main.cpp
+│   ├── main.cpp          (console program)
+│   └── mainGui.cpp       (Qt program)
 │
 └── tests/
-    └── PriorityTaskTest.cpp
+    ├── DatabaseManagerTest.cpp
+    ├── FileManagerTest.cpp
+    ├── PriorityTaskTest.cpp
+    └── TaskDialogDemo.cpp
 ```
 
 ### Folder Description
@@ -159,39 +231,66 @@ To-Do-List/
 
 * **C++17**
 * **g++**
+* **CMake** (3.16 or newer)
+* **Qt 6** (Widgets and Sql)
+* **SQLite** (through the Qt `QSQLITE` driver)
 * **Git**
 * **GitHub**
 * **Trello (Kanban)**
-
-New technologies related to persistence and databases will be introduced in Phase 3.
 
 ---
 
 # ▶️ Compilation and Execution
 
-From the project root, create the `build` folder (it is ignored by Git, so it does not exist after cloning):
+### Requirements
+
+* A C++17 compiler, CMake, and Qt 6 with the **Widgets** and **Sql** modules.
+* Arch / CachyOS: `sudo pacman -S cmake qt6-base`
+* Ubuntu / Debian: `sudo apt install cmake qt6-base-dev libqt6sql6-sqlite`
+* Windows: install Qt 6 with the Qt Online Installer and open the project folder in Qt Creator.
+
+### Build
+
+From the project root (the `build` folder is ignored by Git):
 
 ```bash
-mkdir -p build
+cmake -S . -B build
+cmake --build build
 ```
 
-Compile the program:
+This creates the following programs inside `build/`:
+
+| Program            | Description                                           |
+| ------------------ | ----------------------------------------------------- |
+| `todo-gui`         | Qt desktop version (main window).                     |
+| `todo-console`     | Console version; uses the same `tasks.db`.            |
+| `task-dialog-demo` | Opens only `TaskDialog`, to try it by itself.         |
+| `priority-test`    | Tests of `PriorityTask`.                              |
+| `file-test`        | Tests of `FileManager` and `FileException`.           |
+| `database-test`    | Tests of `DatabaseManager`.                           |
+
+### Run
 
 ```bash
-g++ -std=c++17 -Iinclude src/*.cpp -o build/todo-list
+./build/todo-gui
+./build/todo-console
 ```
 
-Run it:
-
-```bash
-./build/todo-list
-```
-
-> On Windows, use `mkdir build` and generate `build/todo-list.exe`. The menu uses box-drawing characters, so a terminal with UTF-8 support is recommended.
+> The console menu uses box-drawing characters, so a terminal with UTF-8 support is recommended. `tasks.db` and `log.txt` are created in the folder where the program runs.
 
 ---
 
 # 🎮 Usage
+
+### Qt window (`todo-gui`)
+
+* **Add** opens `TaskDialog`: choose the type (Normal, With priority, With due date), write the title and description, choose the status, and press OK.
+* **Change status** switches the selected task between Completed and Pending.
+* **Delete** removes the selected task after asking for confirmation.
+* **Export CSV** asks for a file name and saves every task in a `.csv` file.
+* Close the window and open it again: the tasks are still there.
+
+### Console (`todo-console`)
 
 When the program starts, the following menu is displayed:
 
@@ -272,6 +371,9 @@ Handled cases include:
 * Dates that do not exist (for example, February 30th).
 * Priority text that is not recognized.
 * Closed input stream (`Ctrl+D` / `Ctrl+Z`).
+* Empty title in `TaskDialog` (the dialog shows a warning and stays open).
+* CSV or log file that cannot be opened (`FileException`, shown in a `QMessageBox`).
+* Database that cannot be opened or a query that fails (`DatabaseException`, shown in a `QMessageBox`; the app keeps running).
 
 ---
 
@@ -297,12 +399,14 @@ The project applies the fundamental principles of **Object-Oriented Programming*
   * `PriorityTask::setPriority()` (enum or text).
   * `operator<<` to print any task.
 
-### Phase 3 (planned)
+### Phase 3
 
-* Data persistence.
-* File handling.
-* Database.
-* Exception handling.
+* **Separation of model and interface:** the model classes do not print; `toString()` returns text for the console or the window.
+* **Inheritance from Qt classes:** `MainWindow` derives from `QMainWindow` and `TaskDialog` from `QDialog` (overrides `accept()`).
+* **Polymorphism in the window:** each task is shown with `getTypeName()` and `toString()`.
+* **Exceptions:** `FileException` and `DatabaseException` derive from `std::runtime_error`; `TaskDialog` catches `std::invalid_argument`; every error is shown in a `QMessageBox`.
+* **Overloading:** `DatabaseManager::updateStatus()` (by id or by `Task`), `TaskList::addTask(std::unique_ptr<Task>)`.
+* **Persistence:** SQLite database and CSV / log files.
 
 ---
 
@@ -364,9 +468,11 @@ Nobody works directly on `main`. Features are developed in their own branch, mer
 main
 │
 └── dev
-    ├── feature/PriorityTask
-    ├── feature/TaskWithDate
-    └── feature/docs
+    ├── model               (Phase 3: model separated from the console)
+    ├── dialog              (Phase 3: TaskDialog)
+    ├── WindowManagement    (Phase 3: MainWindow)
+    ├── DatabaseManagement  (Phase 3: DatabaseManager)
+    └── files               (Phase 3: FileManager and FileException)
 ```
 
 ---
@@ -397,15 +503,19 @@ main
 * [ ] Update UML diagram.
 * [x] Update documentation.
 
-## ⚪ Phase 3 — Persistence
+## 🟢 Phase 3 — Persistence
 
-* [ ] Implement data persistence.
-* [ ] Integrate a database.
-* [ ] Implement file handling.
-* [ ] Implement exception handling.
-* [ ] Update CRUD functionality.
-* [ ] Perform final tests.
-* [ ] Update documentation.
+* [x] Separate the model from the console.
+* [x] Set up Qt 6 and CMake.
+* [x] Create the main window (`MainWindow`).
+* [x] Create the task dialog (`TaskDialog`).
+* [x] Integrate a database (`DatabaseManager` with SQLite).
+* [x] Implement file handling (CSV export and log).
+* [x] Implement exception handling (`FileException`).
+* [x] Add tests for files and database.
+* [x] Save every change in the database from the console and the window.
+* [x] Add CSV export and the log to the window.
+* [x] Update documentation.
 
 ---
 
@@ -413,13 +523,15 @@ main
 
 ### Running the tests
 
+After building with CMake:
+
 ```bash
-mkdir -p build
-g++ -std=c++17 -Iinclude tests/PriorityTaskTest.cpp src/PriorityTask.cpp src/Task.cpp -o build/priority-test
 ./build/priority-test
+./build/file-test
+./build/database-test
 ```
 
-Each check prints `[OK]` or `[FAIL]`. The program returns `0` when every check passes.
+Each check prints `OK` or `FAIL`. The program returns `0` when every check passes.
 
 ### What is tested
 
@@ -429,6 +541,13 @@ Each check prints `[OK]` or `[FAIL]`. The program returns `0` when every check p
 | `setPriority()` with enum              | The priority is updated                          |
 | `setPriority()` with text              | Accepts English/Spanish, ignores case and spaces |
 | `setPriority()` with invalid text      | Throws an exception and keeps the old priority   |
+| `exportToCsv()`                        | Header, quotes, priority and due date columns    |
+| `logAction()`                          | One line per action with date and time           |
+| File that cannot be opened             | Throws `FileException`                           |
+| `saveTask()` / `updateStatus()`        | Rows are saved and updated; each gets its id     |
+| `updateTask()`                         | Edited title and priority come back on reopening |
+| `deleteTask()` with unknown id         | Returns `false`                                  |
+| `loadTasks()` after reopening          | Tasks come back with type, status, and id        |
 
 ### Manual tests
 
@@ -442,6 +561,9 @@ Each check prints `[OK]` or `[FAIL]`. The program returns `0` when every check p
 | Invalid option          | The program requests a valid option     |
 | Empty description       | The input is rejected                   |
 | Invalid date            | Only valid days for that month are asked |
+| Add tasks in the window, close, reopen | The tasks, their type, and status are still there |
+| Empty title in the dialog | A warning appears and the dialog stays open |
+| `tasks.db` cannot be opened | A warning appears and the window keeps working |
 
 ---
 
@@ -449,10 +571,10 @@ Each check prints `[OK]` or `[FAIL]`. The program returns `0` when every check p
 
 | Member   | Role / Responsibilities |
 | -------- | ----------------------- |
-| Gerardo  | Main developer          |
-| Daniel   | feature/task            |
-| Isacar   | implement code on dev   |
-| Ruben    | Documentation           |
+| Gerardo  | Main developer; `MainWindow` and merges into `dev` |
+| Daniel   | `TaskWithDate`; database operations, `FileManager`, and `FileException` |
+| Isacar   | Menu, polymorphism, and `DatabaseManager` (connection and loading) |
+| Ruben    | Documentation; model separation and `TaskDialog` |
 
 ---
 
@@ -460,7 +582,7 @@ Each check prints `[OK]` or `[FAIL]`. The program returns `0` when every check p
 
 Additional documentation can be found in the `docs/` folder:
 
-* `docs/documentation/Bitacora-POO-To-Do-List-Final.pdf` — final project log.
+* `docs/documentation/Bitacora-POO-To-Do-List-Final.pdf` — final project log (Phases 1 to 3).
 * `docs/rol-structure/Bitacora-POO-To-Do-List-Actualizada.pdf` — updated log with roles.
 * `docs/rol-structure/kanban.md` — Kanban organization and weekly reviews.
 * `docs/rol-structure/Trello.png` — screenshot of the Trello board.

@@ -20,3 +20,7 @@ Thumbs.db
 # Fase 3: base de datos local (si aplica)
 db/*.sqlite
 db/*.db
+# Files created when the app runs
+tasks.db
+log.txt
+*.csv

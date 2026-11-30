@@ -15,10 +15,6 @@ add_library(todo_model STATIC
 )
 target_include_directories(todo_model PUBLIC include)
 
-# Phase 2 console program (still works without Qt).
-add_executable(todo-console src/main.cpp src/Menu.cpp src/InputValidator.cpp)
-target_link_libraries(todo-console PRIVATE todo_model)
-
 add_executable(priority-test tests/PriorityTaskTest.cpp)
 target_link_libraries(priority-test PRIVATE todo_model)
 
@@ -27,6 +23,17 @@ target_link_libraries(file-test PRIVATE todo_model)
 
 # Phase 3: Qt parts.
 find_package(Qt6 COMPONENTS Widgets Sql REQUIRED)
+
+# SQLite persistence (QtSql), shared by the console program and its test.
+add_library(todo_db STATIC src/DatabaseManager.cpp)
+target_link_libraries(todo_db PUBLIC todo_model Qt6::Sql)
+
+# Console program: loads the tasks from tasks.db when it starts.
+add_executable(todo-console src/main.cpp src/Menu.cpp src/InputValidator.cpp)
+target_link_libraries(todo-console PRIVATE todo_db)
+
+add_executable(database-test tests/DatabaseManagerTest.cpp)
+target_link_libraries(database-test PRIVATE todo_db)
 
 add_executable(task-dialog-demo
     tests/TaskDialogDemo.cpp
@@ -43,4 +50,4 @@ add_executable(todo-gui
     src/TaskDialog.cpp
     include/TaskDialog.hpp
 )
-target_link_libraries(todo-gui PRIVATE todo_model Qt6::Widgets)
+target_link_libraries(todo-gui PRIVATE todo_db Qt6::Widgets)

@@ -260,6 +260,43 @@ bool DatabaseManager::updateStatus(const Task& task) {
 }
 
 /**
+ * @brief Saves every field of a task already in the database.
+ *
+ * @param task Task whose getId() points to its row.
+ * @return True when a row with that id was updated.
+ */
+bool DatabaseManager::updateTask(const Task& task) {
+    if (!db.isOpen()) {
+        return false;
+    }
+
+    QSqlQuery query(db);
+    query.prepare(
+        "UPDATE tasks SET title = :title, description = :description, completed = :completed, "
+        "due_date = :due_date, priority = :priority WHERE id = :id");
+
+    QVariant dueDate(QMetaType::fromType<QString>());   // NULL by default
+    QVariant priority(QMetaType::fromType<int>());      // NULL by default
+
+    if (const auto* dateTask = dynamic_cast<const TaskWithDate*>(&task)) {
+        dueDate = QString::fromStdString(dateTask->getDate());
+    }
+
+    if (const auto* priorityTask = dynamic_cast<const PriorityTask*>(&task)) {
+        priority = static_cast<int>(priorityTask->getPriority());
+    }
+
+    query.bindValue(":title", QString::fromStdString(task.getTitle()));
+    query.bindValue(":description", QString::fromStdString(task.getDescription()));
+    query.bindValue(":completed", statusToDbValue(task.getStatus()));
+    query.bindValue(":due_date", dueDate);
+    query.bindValue(":priority", priority);
+    query.bindValue(":id", task.getId());
+
+    return query.exec() && query.numRowsAffected() > 0;
+}
+
+/**
  * @brief Deletes a saved task.
  *
  * @param taskId Row id of the task (Task::getId()).

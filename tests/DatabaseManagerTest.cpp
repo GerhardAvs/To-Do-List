@@ -63,6 +63,13 @@ int main(int argc, char* argv[]) {
         normal.setStatus(TaskStatus::Completed);
         check(database.updateStatus(normal), "Task overload updates the row");
         check(database.updateStatus(examId, TaskStatus::InProgress), "update by id");
+
+        std::cout << "updateTask()\n";
+        urgent.setTitle("Entregar fase 3 (final)");
+        urgent.setPriority(TaskPriority::Low);
+        check(database.updateTask(urgent), "updateTask() saves the edited fields");
+        urgent.setPriority(TaskPriority::High);
+        check(database.updateTask(urgent), "updateTask() again with priority High");
         check(!database.updateStatus(9999, TaskStatus::Pending), "unknown id returns false");
 
         std::cout << "deleteTask()\n";
@@ -85,6 +92,7 @@ int main(int argc, char* argv[]) {
         check(urgent != nullptr && urgent->getPriority() == TaskPriority::High &&
               urgent->getStatus() == TaskStatus::InProgress,
               "priority task: type Priority, High, In progress");
+        check(tasks[1]->getTitle() == "Entregar fase 3 (final)", "edited title comes back after reopening");
 
         const auto* exam = dynamic_cast<const TaskWithDate*>(tasks[2].get());
         check(exam != nullptr && exam->getDate() == "2026-11-26" &&

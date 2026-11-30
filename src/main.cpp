@@ -3,18 +3,34 @@
 #include "Menu.hpp"
 #include "TaskList.hpp"
 
+#include <QCoreApplication>
+
 #include <exception>
 #include <iostream>
 #include <string>
+
+/**
+ * @brief Shows a warning when a database call fails (the console keeps running).
+ *
+ * @param menu     Menu used to print the message.
+ * @param database Database that reported the error.
+ * @param ok       Result of the database call.
+ */
+void reportDatabaseResult(Menu& menu, const DatabaseManager& database, bool ok) {
+    if (database.isOpen() && !ok) {
+        menu.showMessage(">> Database warning: " + database.lastError().toStdString());
+    }
+}
 
 /**
  * @brief Registers the create action on the menu.
  *
  * @param menu     Menu the option is added to.
  * @param taskList List the new task is stored in.
+ * @param database Database where the new task is saved.
  */
-void registerCreateOption(Menu& menu, TaskList& taskList) {
-    menu.addOption("Create a task", [&menu, &taskList]() {
+void registerCreateOption(Menu& menu, TaskList& taskList, DatabaseManager& database) {
+    menu.addOption("Create a task", [&menu, &taskList, &database]() {
         menu.showMessage("-> Create a task");
 
         const TaskType type = menu.askTaskType();
@@ -39,6 +55,9 @@ void registerCreateOption(Menu& menu, TaskList& taskList) {
         }
 
         if (created) {
+            if (database.isOpen()) {
+                reportDatabaseResult(menu, database, database.saveTask(*taskList.getTasks().back()));
+            }
             menu.showMessage("\n>> Task created successfully.");
         } else {
             menu.showMessage("\n>> Could not create the task.");
@@ -64,9 +83,10 @@ void registerReadOption(Menu& menu, const TaskList& taskList) {
  *
  * @param menu     Menu the option is added to.
  * @param taskList List holding the task to update.
+ * @param database Database where the changes are saved.
  */
-void registerUpdateOption(Menu& menu, TaskList& taskList) {
-    menu.addOption("Update task", [&menu, &taskList]() {
+void registerUpdateOption(Menu& menu, TaskList& taskList, DatabaseManager& database) {
+    menu.addOption("Update task", [&menu, &taskList, &database]() {
         menu.showMessage("-> Update task");
         menu.displayTasks(taskList);
 
@@ -102,6 +122,10 @@ void registerUpdateOption(Menu& menu, TaskList& taskList) {
             updated = taskList.updateTaskDate(index, day, month, year) && updated;
         }
 
+        if (database.isOpen()) {
+            reportDatabaseResult(menu, database, database.updateTask(*taskList.getTask(index)));
+        }
+
         if (updated) {
             menu.showMessage("\n>> Task updated successfully.");
         } else {
@@ -115,9 +139,10 @@ void registerUpdateOption(Menu& menu, TaskList& taskList) {
  *
  * @param menu     Menu the option is added to.
  * @param taskList List the task is removed from.
+ * @param database Database the task is deleted from.
  */
-void registerDeleteOption(Menu& menu, TaskList& taskList) {
-    menu.addOption("Delete a task", [&menu, &taskList]() {
+void registerDeleteOption(Menu& menu, TaskList& taskList, DatabaseManager& database) {
+    menu.addOption("Delete a task", [&menu, &taskList, &database]() {
         menu.showMessage("-> Delete a task");
         menu.displayTasks(taskList);
 
@@ -126,6 +151,11 @@ void registerDeleteOption(Menu& menu, TaskList& taskList) {
         }
 
         const int index = menu.askTaskIndex(taskList);
+        const Task* task = taskList.getTask(index);
+
+        if (task != nullptr && database.isOpen()) {
+            reportDatabaseResult(menu, database, database.deleteTask(task->getId()));
+        }
 
         if (taskList.deleteTask(index)) {
             menu.showMessage("\n>> Task deleted successfully.");
@@ -151,14 +181,18 @@ void registerExitOption(Menu& menu, bool& running) {
 /**
  * @brief Program entry point. Builds the menu and runs it until the user exits.
  *
+ * @param argc Argument count (needed by QCoreApplication).
+ * @param argv Argument values (needed by QCoreApplication).
  * @return 0 when the program terminates successfully, 1 on an unexpected error.
  */
-int main() {
+int main(int argc, char* argv[]) {
+    // QtSql loads the SQLite driver as a plugin, which needs a Qt application object.
+    QCoreApplication app(argc, argv);
+
     TaskList taskList;
     Menu menu;
     bool running = true;
 
-    
     DatabaseManager dbManager("tasks.db");
     if (dbManager.connect() && dbManager.createTable()) {
         dbManager.loadTasks(taskList);
@@ -166,14 +200,12 @@ int main() {
         std::cerr << ">> Database warning: " << dbManager.lastError().toStdString() << std::endl;
     }
 
-    
-    registerCreateOption(menu, taskList);
+    registerCreateOption(menu, taskList, dbManager);
     registerReadOption(menu, taskList);
-    registerUpdateOption(menu, taskList);
-    registerDeleteOption(menu, taskList);
+    registerUpdateOption(menu, taskList, dbManager);
+    registerDeleteOption(menu, taskList, dbManager);
     registerExitOption(menu, running);
 
-    
     try {
         while (running) {
             const int choice = menu.displayMenu();
