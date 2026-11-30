@@ -173,7 +173,7 @@ void registerDeleteOption(Menu& menu, TaskList& taskList, DatabaseManager& datab
  * @brief Registers the exit action on the menu.
  *
  * @param menu    Menu the option is added to.
- * @param running Flag turned off to leave the main loop.
+ * @param running Flag turned off to leave the main loop.   
  */
 void registerExitOption(Menu& menu, bool& running) {
     menu.addOption("Exit", [&menu, &running]() {

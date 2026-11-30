@@ -2,6 +2,8 @@
 
 #include "PriorityTask.hpp"
 #include "TaskWithDate.hpp"
+#include "Theme.hpp"
+#include "UiText.hpp"
 #include "ValidationException.hpp"
 
 #include <QComboBox>
@@ -13,6 +15,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 #include <utility>
@@ -34,7 +37,7 @@ const QString typeDate = QStringLiteral("date");
 TaskDialog::TaskDialog(QWidget* parent)
     : QDialog(parent) {
     this->buildUi();
-    this->setWindowTitle(tr("New task"));
+    this->setWindowTitle(tr("Nueva tarea"));
 }
 
 /**
@@ -46,7 +49,7 @@ TaskDialog::TaskDialog(QWidget* parent)
 TaskDialog::TaskDialog(const Task& task, QWidget* parent)
     : QDialog(parent) {
     this->buildUi();
-    this->setWindowTitle(tr("Edit task"));
+    this->setWindowTitle(tr("Editar tarea"));
 
     const int typeIndex = this->typeCombo->findData(QString::fromStdString(task.getType()));
     this->typeCombo->setCurrentIndex(typeIndex < 0 ? 0 : typeIndex);
@@ -72,29 +75,30 @@ TaskDialog::TaskDialog(const Task& task, QWidget* parent)
 void TaskDialog::buildUi() {
     this->typeCombo = new QComboBox(this);
     this->typeCombo->addItem(tr("Normal"), typeNormal);
-    this->typeCombo->addItem(tr("With priority"), typePriority);
-    this->typeCombo->addItem(tr("With due date"), typeDate);
+    this->typeCombo->addItem(tr("Con prioridad"), typePriority);
+    this->typeCombo->addItem(tr("Con fecha límite"), typeDate);
 
     this->titleEdit = new QLineEdit(this);
-    this->titleEdit->setPlaceholderText(tr("Short name of the task"));
+    this->titleEdit->setPlaceholderText(tr("Nombre corto de la tarea"));
 
     this->descriptionEdit = new QPlainTextEdit(this);
-    this->descriptionEdit->setPlaceholderText(tr("Details (optional)"));
-    this->descriptionEdit->setMaximumHeight(90);
+    this->descriptionEdit->setPlaceholderText(tr("Detalles (opcional)"));
+    this->descriptionEdit->setMinimumHeight(80);
+    this->descriptionEdit->setMaximumHeight(110);
 
     this->statusCombo = new QComboBox(this);
     for (int value = 1; value <= taskStatusCount; ++value) {
-        this->statusCombo->addItem(QString::fromStdString(statusToString(statusFromInt(value))), value);
+        this->statusCombo->addItem(UiText::statusLabel(statusFromInt(value)), value);
     }
 
-    this->priorityLabel = new QLabel(tr("Priority:"), this);
+    this->priorityLabel = new QLabel(tr("Prioridad:"), this);
     this->priorityCombo = new QComboBox(this);
     for (int value = 1; value <= taskPriorityCount; ++value) {
-        this->priorityCombo->addItem(QString::fromStdString(priorityToString(priorityFromInt(value))), value);
+        this->priorityCombo->addItem(UiText::priorityLabel(priorityFromInt(value)), value);
     }
     this->priorityCombo->setCurrentIndex(this->priorityCombo->findData(static_cast<int>(TaskPriority::Medium)));
 
-    this->dateLabel = new QLabel(tr("Due date:"), this);
+    this->dateLabel = new QLabel(tr("Fecha límite:"), this);
     this->dateEdit = new QDateEdit(QDate::currentDate(), this);
     this->dateEdit->setCalendarPopup(true);
     this->dateEdit->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
@@ -102,26 +106,44 @@ void TaskDialog::buildUi() {
     this->dateEdit->setMaximumDate(QDate(maxYear, 12, 31));
 
     auto* form = new QFormLayout();
-    form->addRow(tr("Type:"), this->typeCombo);
-    form->addRow(tr("Title:"), this->titleEdit);
-    form->addRow(tr("Description:"), this->descriptionEdit);
-    form->addRow(tr("Status:"), this->statusCombo);
+    form->setSpacing(12);
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    form->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    form->addRow(tr("Tipo:"), this->typeCombo);
+    form->addRow(tr("Título:"), this->titleEdit);
+    form->addRow(tr("Descripción:"), this->descriptionEdit);
+    form->addRow(tr("Estado:"), this->statusCombo);
     form->addRow(this->priorityLabel, this->priorityCombo);
     form->addRow(this->dateLabel, this->dateEdit);
 
-    this->buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    // Own buttons (no style icons) so "Guardar" can use the accent color of the theme.
+    auto* saveButton = new QPushButton(tr("Guardar"), this);
+    saveButton->setObjectName(QStringLiteral("primaryButton"));
+    saveButton->setDefault(true);
+    auto* cancelButton = new QPushButton(tr("Cancelar"), this);
+
+    this->buttons = new QDialogButtonBox(this);
+    this->buttons->addButton(cancelButton, QDialogButtonBox::RejectRole);
+    this->buttons->addButton(saveButton, QDialogButtonBox::AcceptRole);
     connect(this->buttons, &QDialogButtonBox::accepted, this, &TaskDialog::accept);
     connect(this->buttons, &QDialogButtonBox::rejected, this, &TaskDialog::reject);
 
     auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(24, 24, 24, 20);
+    layout->setSpacing(20);
     layout->addLayout(form);
     layout->addWidget(this->buttons);
+
+    // Same dark theme as the main window, also when the dialog is opened alone (demo).
+    if (this->parentWidget() == nullptr) {
+        this->setStyleSheet(Theme::styleSheet());
+    }
 
     connect(this->typeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &TaskDialog::onTypeChanged);
     this->onTypeChanged(this->typeCombo->currentIndex());
 
-    this->setMinimumWidth(380);
+    this->setMinimumWidth(440);
 }
 
 /**
@@ -155,7 +177,7 @@ std::unique_ptr<Task> TaskDialog::buildTaskFromFields() const {
     const QString type = this->typeCombo->currentData().toString();
 
     if (title.empty()) {
-        throw ValidationException("title", "The title cannot be empty.");
+        throw ValidationException("title", "El título no puede estar vacío.");
     }
 
     if (type == typePriority) {
@@ -179,7 +201,7 @@ void TaskDialog::accept() {
     try {
         this->createdTask = this->buildTaskFromFields();
     } catch (const ValidationException& error) {
-        QMessageBox::warning(this, tr("Invalid data"), QString::fromStdString(error.what()));
+        QMessageBox::warning(this, tr("Datos inválidos"), QString::fromStdString(error.what()));
         this->titleEdit->setFocus();
         return;  // Stay open.
     }

@@ -3,8 +3,12 @@
 #include "DatabaseException.hpp"
 #include "FileException.hpp"
 #include "TaskDialog.hpp"
+#include "TaskItemDelegate.hpp"
+#include "Theme.hpp"
+#include "UiText.hpp"
 
 #include <QFileDialog>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -18,6 +22,24 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
+
+namespace {
+
+/**
+ * @brief Creates a thin horizontal line used to separate the parts of the window.
+ *
+ * @param parent Parent widget.
+ * @return The line.
+ */
+QFrame* makeSeparator(QWidget* parent) {
+    auto* line = new QFrame(parent);
+    line->setObjectName(QStringLiteral("separator"));
+    line->setFixedHeight(1);
+    return line;
+}
+
+}  // namespace
 
 /**
  * @brief Builds the window, opens the database and loads the saved tasks.
@@ -42,8 +64,8 @@ void MainWindow::loadFromDatabase() {
         this->database.createTable();
         this->database.loadTasks(this->taskList);
     } catch (const DatabaseException& error) {
-        this->showError(tr("Database error"),
-                        std::string(error.what()) + "\n\nThe tasks will be kept only until you close the app.");
+        this->showError(tr("Error de base de datos"),
+                        std::string(error.what()) + "\n\nLas tareas solo se guardarán hasta que cierres la app.");
     }
 }
 
@@ -57,7 +79,7 @@ void MainWindow::writeLog(LogAction action, const Task& task) {
     try {
         this->files.logAction(action, task);
     } catch (const FileException& error) {
-        this->showError(tr("Log error"), error.what());
+        this->showError(tr("Error del registro"), error.what());
     }
 }
 
@@ -73,68 +95,107 @@ void MainWindow::showError(const QString& title, const std::string& message) {
 
 /**
  * @brief Creates the widgets, the layout and the signal connections.
+ *
+ * Header: title, task counter and "Nueva tarea". Middle: the task list drawn
+ * by TaskItemDelegate. Bottom: edit and delete on the left, CSV on the right.
  */
 void MainWindow::buildUi() {
-    this->setWindowTitle(tr("C++ To Do List Manager"));
-    this->resize(640, 480);
+    this->setWindowTitle(tr("To-Do List"));
+    this->setStyleSheet(Theme::styleSheet());
+    this->resize(900, 640);
+    this->setMinimumSize(720, 480);
 
     auto* central = new QWidget(this);
 
-    this->taskListWidget = new QListWidget(central);
-    this->taskListWidget->setSelectionMode(QAbstractItemView::SingleSelection);
-    this->taskListWidget->setAlternatingRowColors(true);
-    this->taskListWidget->setWordWrap(true);
+    // Header.
+    auto* titleLabel = new QLabel(tr("To-Do List"), central);
+    titleLabel->setObjectName(QStringLiteral("titleLabel"));
 
-    this->emptyLabel = new QLabel(tr("No tasks yet. Press \"Add\" to create one."), central);
+    this->countLabel = new QLabel(central);
+    this->countLabel->setObjectName(QStringLiteral("countPill"));
+    this->countLabel->setFixedHeight(26);
+
+    this->addButton = new QPushButton(tr("+  Nueva tarea"), central);
+    this->addButton->setObjectName(QStringLiteral("primaryButton"));
+    this->addButton->setCursor(Qt::PointingHandCursor);
+
+    auto* header = new QHBoxLayout();
+    header->setSpacing(14);
+    header->addWidget(titleLabel);
+    header->addWidget(this->countLabel, 0, Qt::AlignVCenter);
+    header->addStretch();
+    header->addWidget(this->addButton);
+
+    // Task list.
+    this->taskListWidget = new QListWidget(central);
+    this->taskListWidget->setItemDelegate(new TaskItemDelegate(this->taskListWidget));
+    this->taskListWidget->setSelectionMode(QAbstractItemView::SingleSelection);
+    this->taskListWidget->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    this->taskListWidget->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    this->taskListWidget->setMouseTracking(true);
+    this->taskListWidget->viewport()->setAttribute(Qt::WA_Hover);
+    this->taskListWidget->setFrameShape(QFrame::NoFrame);
+
+    this->emptyLabel = new QLabel(tr("Aún no hay tareas.\nPresiona \"Nueva tarea\" o importa un CSV."), central);
+    this->emptyLabel->setObjectName(QStringLiteral("emptyLabel"));
     this->emptyLabel->setAlignment(Qt::AlignCenter);
 
-    this->addButton = new QPushButton(tr("Add"), central);
-    this->editButton = new QPushButton(tr("Edit"), central);
-    this->deleteButton = new QPushButton(tr("Delete"), central);
-    this->exportButton = new QPushButton(tr("Export CSV"), central);
+    // Bottom buttons.
+    this->editButton = new QPushButton(tr("Editar"), central);
+    this->editButton->setObjectName(QStringLiteral("secondaryButton"));
+    this->deleteButton = new QPushButton(tr("Eliminar"), central);
+    this->deleteButton->setObjectName(QStringLiteral("dangerButton"));
+    this->importButton = new QPushButton(tr("Importar CSV"), central);
+    this->exportButton = new QPushButton(tr("Exportar CSV"), central);
+
+    for (QPushButton* button : {this->editButton, this->deleteButton, this->importButton, this->exportButton}) {
+        button->setCursor(Qt::PointingHandCursor);
+    }
 
     auto* buttonRow = new QHBoxLayout();
-    buttonRow->addWidget(this->addButton);
+    buttonRow->setSpacing(12);
     buttonRow->addWidget(this->editButton);
     buttonRow->addWidget(this->deleteButton);
     buttonRow->addStretch();
+    buttonRow->addWidget(this->importButton);
     buttonRow->addWidget(this->exportButton);
 
     auto* layout = new QVBoxLayout(central);
-    layout->addWidget(this->taskListWidget);
-    layout->addWidget(this->emptyLabel);
+    layout->setContentsMargins(28, 24, 28, 16);
+    layout->setSpacing(16);
+    layout->addLayout(header);
+    layout->addWidget(makeSeparator(central));
+    layout->addWidget(this->taskListWidget, 1);
+    layout->addWidget(this->emptyLabel, 1);
+    layout->addWidget(makeSeparator(central));
     layout->addLayout(buttonRow);
 
     this->setCentralWidget(central);
+    this->statusBar()->setSizeGripEnabled(false);
 
     connect(this->addButton, &QPushButton::clicked, this, &MainWindow::addTask);
     connect(this->editButton, &QPushButton::clicked, this, &MainWindow::editTask);
-    // Double-clicking a task also opens it for editing.
-    connect(this->taskListWidget, &QListWidget::itemDoubleClicked, this, &MainWindow::editTask);
     connect(this->deleteButton, &QPushButton::clicked, this, &MainWindow::deleteTask);
+    connect(this->importButton, &QPushButton::clicked, this, &MainWindow::importCsv);
     connect(this->exportButton, &QPushButton::clicked, this, &MainWindow::exportCsv);
     connect(this->taskListWidget, &QListWidget::currentRowChanged, this, &MainWindow::updateButtons);
+    // Double-clicking a task also opens it for editing.
+    connect(this->taskListWidget, &QListWidget::itemDoubleClicked, this, &MainWindow::editTask);
 }
 
 /**
  * @brief Clears the list widget and fills it again from the TaskList.
  *
- * Each row is built only with virtual methods: getTypeName() and toString()
- * run the version of the real type (Task, PriorityTask or TaskWithDate).
+ * TaskItemDelegate::fill() stores the data of each task in its row.
  */
 void MainWindow::refreshList() {
     const int previousRow = this->taskListWidget->currentRow();
 
     this->taskListWidget->clear();
 
-    int number = 1;
     for (const auto& task : this->taskList.getTasks()) {
-        const std::string text =
-            "[" + std::to_string(number) + "] " + task->getTitle() +
-            "  (" + task->getTypeName() + ")\n" + task->toString();
-
-        this->taskListWidget->addItem(QString::fromStdString(text));
-        ++number;
+        auto* item = new QListWidgetItem(this->taskListWidget);
+        TaskItemDelegate::fill(item, *task);
     }
 
     const int count = this->taskList.getTaskCount();
@@ -144,13 +205,14 @@ void MainWindow::refreshList() {
 
     this->taskListWidget->setVisible(count > 0);
     this->emptyLabel->setVisible(count == 0);
-    this->statusBar()->showMessage(tr("%n task(s)", "", count));
+    this->countLabel->setText(UiText::taskCount(count));
+    this->exportButton->setEnabled(count > 0);
 
     this->updateButtons();
 }
 
 /**
- * @brief Opens TaskDialog and stores the new task when the user presses OK.
+ * @brief Opens TaskDialog and stores the new task when the user presses Save.
  */
 void MainWindow::addTask() {
     TaskDialog dialog(this);
@@ -169,7 +231,7 @@ void MainWindow::addTask() {
         try {
             this->database.saveTask(*task);
         } catch (const DatabaseException& error) {
-            this->showError(tr("Database error"), error.what());
+            this->showError(tr("Error de base de datos"), error.what());
             return;
         }
     }
@@ -213,7 +275,7 @@ void MainWindow::editTask() {
         try {
             this->database.updateTask(*edited);
         } catch (const DatabaseException& error) {
-            this->showError(tr("Database error"), error.what());
+            this->showError(tr("Error de base de datos"), error.what());
             return;
         }
     }
@@ -234,12 +296,14 @@ void MainWindow::deleteTask() {
         return;
     }
 
-    const auto answer = QMessageBox::question(
-        this,
-        tr("Delete task"),
-        tr("Delete \"%1\"?").arg(QString::fromStdString(task->getTitle())));
+    QMessageBox question(QMessageBox::Question, tr("Eliminar tarea"),
+                         tr("¿Eliminar \"%1\"?").arg(QString::fromStdString(task->getTitle())),
+                         QMessageBox::NoButton, this);
+    QPushButton* yesButton = question.addButton(tr("Eliminar"), QMessageBox::AcceptRole);
+    question.addButton(tr("Cancelar"), QMessageBox::RejectRole);
+    question.exec();
 
-    if (answer != QMessageBox::Yes) {
+    if (question.clickedButton() != yesButton) {
         return;
     }
 
@@ -247,7 +311,7 @@ void MainWindow::deleteTask() {
         try {
             this->database.deleteTask(task->getId());
         } catch (const DatabaseException& error) {
-            this->showError(tr("Database error"), error.what());
+            this->showError(tr("Error de base de datos"), error.what());
             return;
         }
     }
@@ -259,11 +323,65 @@ void MainWindow::deleteTask() {
 }
 
 /**
+ * @brief Asks for a .csv file, reads its tasks and saves them in the database.
+ *
+ * The whole file is read first: if a row is invalid nothing is added. Then
+ * each task is saved; if the database fails, the tasks saved before the error
+ * stay and the rest are not added.
+ */
+void MainWindow::importCsv() {
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Importar tareas"), QString(), tr("Archivos CSV (*.csv)"));
+
+    if (path.isEmpty()) {
+        return;
+    }
+
+    std::vector<std::unique_ptr<Task>> imported;
+    try {
+        imported = this->files.importFromCsv(path.toStdString());
+    } catch (const FileException& error) {
+        this->showError(tr("Error al importar"), error.what());
+        return;
+    }
+
+    if (imported.empty()) {
+        this->statusBar()->showMessage(tr("El archivo no tiene tareas."), 5000);
+        return;
+    }
+
+    int added = 0;
+    for (auto& task : imported) {
+        if (this->database.isOpen()) {
+            try {
+                this->database.saveTask(*task);
+            } catch (const DatabaseException& error) {
+                this->showError(tr("Error de base de datos"),
+                                std::string(error.what()) + "\n\nSe importaron " + std::to_string(added) + " de " +
+                                    std::to_string(imported.size()) + " tareas.");
+                break;
+            }
+        }
+
+        const Task& saved = *task;
+        this->taskList.addTask(std::move(task));
+        this->writeLog(LogAction::Added, saved);
+        ++added;
+    }
+
+    this->refreshList();
+    if (added > 0) {
+        this->taskListWidget->setCurrentRow(this->taskList.getTaskCount() - 1);
+        this->statusBar()->showMessage(tr("Se importaron %1 de %2").arg(UiText::taskCount(added)).arg(path), 5000);
+    }
+}
+
+/**
  * @brief Asks for a file name and exports every task to CSV.
  */
 void MainWindow::exportCsv() {
     const QString path = QFileDialog::getSaveFileName(
-        this, tr("Export tasks"), QStringLiteral("tasks.csv"), tr("CSV files (*.csv)"));
+        this, tr("Exportar tareas"), QStringLiteral("tasks.csv"), tr("Archivos CSV (*.csv)"));
 
     if (path.isEmpty()) {
         return;
@@ -271,9 +389,9 @@ void MainWindow::exportCsv() {
 
     try {
         this->files.exportToCsv(this->taskList.getTasks(), path.toStdString());
-        this->statusBar()->showMessage(tr("Exported to %1").arg(path), 5000);
+        this->statusBar()->showMessage(tr("Exportado a %1").arg(path), 5000);
     } catch (const FileException& error) {
-        this->showError(tr("Export error"), error.what());
+        this->showError(tr("Error al exportar"), error.what());
     }
 }
 

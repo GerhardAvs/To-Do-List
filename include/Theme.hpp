@@ -58,7 +58,7 @@ inline QString styleSheet() {
         QLabel#titleLabel { font-size: 24pt; font-weight: 700; }
         QLabel#countPill {
             color: #d4d1cd; background: #232221;
-            border: 1px solid #3d3b39; border-radius: 13px; padding: 3px 12px;
+            border: 1px solid #3d3b39; border-radius: 12px; padding: 0px 12px;
         }
         QLabel#emptyLabel { color: #a8a49f; font-size: 11pt; }
         QFrame#separator { background: #33312f; border: none; }
@@ -87,7 +87,7 @@ inline QString styleSheet() {
 
         QLineEdit, QPlainTextEdit, QComboBox, QDateEdit {
             background: #252423; color: #f2f1ef;
-            border: 1px solid #3d3b39; border-radius: 8px; padding: 6px 8px;
+            border: 1px solid #3d3b39; border-radius: 8px; padding: 6px 8px; min-height: 22px;
             selection-background-color: #8f97ff; selection-color: #15152e;
         }
         QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QDateEdit:focus { border-color: #8f97ff; }

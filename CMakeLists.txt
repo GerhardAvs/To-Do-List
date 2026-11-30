@@ -47,6 +47,7 @@ add_executable(todo-gui
     src/mainGui.cpp
     src/MainWindow.cpp
     include/MainWindow.hpp   # listed so AUTOMOC finds Q_OBJECT
+    src/TaskItemDelegate.cpp
     src/TaskDialog.cpp
     include/TaskDialog.hpp
 )

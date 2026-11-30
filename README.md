@@ -55,10 +55,10 @@ In the third phase, the model is separated from the console and new classes add 
 
 ## Features
 
-* 🪟 Qt desktop window (`MainWindow`) that lists every task and lets you add, change the status of, delete, and export tasks.
+* 🪟 Qt desktop window (`MainWindow`) with a dark theme: each task is a row with its title, description and a pill with the status and the priority or due date. It lets you add, edit, delete, import and export tasks.
 * 📝 Dialog to create or edit a task (`TaskDialog`), showing the priority or due date field only for the type that has it.
 * 🗄️ SQLite database (`DatabaseManager`): creates the `tasks` table, loads every task with its type, and saves, updates the status of, and deletes tasks.
-* 📄 CSV export that Excel can open (`FileManager::exportToCsv()`).
+* 📄 CSV export that Excel can open (`FileManager::exportToCsv()`) and CSV import into the database (`FileManager::importFromCsv()`).
 * 🧾 Action log in `log.txt` with date, time, action, and task (`FileManager::logAction()`).
 * ⚠️ `FileException` and `DatabaseException` when a file or the database fails. The window shows the error in a `QMessageBox` and keeps running.
 
@@ -130,7 +130,7 @@ Helper class that reads console input and never returns invalid data (numbers ou
 
 ### `MainWindow` (derived from `QMainWindow`)
 
-Main screen of the Qt version. It shows every task with `getTypeName()` and `toString()`, so the window never checks the task type: polymorphism picks the right text. Buttons: **Add**, **Edit** (opens the selected task in `TaskDialog` to change its title, description, status, priority or due date; double-clicking a task does the same), **Delete** (asks for confirmation), and **Export CSV**.
+Main screen of the Qt version (in Spanish). Each row is drawn by `TaskItemDelegate` (derived from `QStyledItemDelegate`, overrides `paint()` and `sizeHint()`): title, description, and a pill with a colored dot for the status plus the priority or the due date. Overdue dates are shown in red. Buttons: **Nueva tarea**, **Editar** (opens the selected task in `TaskDialog`; double-clicking a task does the same), **Eliminar** (asks for confirmation), **Importar CSV** and **Exportar CSV**. Colors and the style sheet live in `Theme.hpp`; the Spanish labels in `UiText.hpp`.
 
 Each action is saved in the database first; the list changes only if the database accepted it. Then the action is written to `log.txt`. If the database cannot be opened when the app starts, the window shows the error and keeps working with the tasks in memory.
 
@@ -151,13 +151,18 @@ Uses **QtSql** with **SQLite** (`tasks.db`). Every query uses `prepare()` + `bin
 `FileManager` uses `std::ofstream`, so it has no Qt dependency.
 
 * `exportToCsv()`: writes every task to a `.csv` file with a UTF-8 BOM and quoted fields when needed.
+* `importFromCsv()`: reads a `.csv` with the same columns (header and BOM optional, English or Spanish names). If any row is invalid it throws `FileException` and nothing is imported.
 * `logAction()`: appends a line like `2026-11-25 20:31:07 | ADDED | Buy bread (Normal)` to `log.txt`.
 
 Both throw `FileException` (derived from `std::runtime_error`) with the path of the file that failed.
 
 ### `DatabaseException`
 
-Derived from `std::runtime_error`. `MainWindow` throws it when a database call fails, with the operation and the SQLite error, and catches it to show the message in a `QMessageBox`.
+Derived from `std::runtime_error`. `DatabaseManager` throws it when the connection or a query fails, with the operation and the SQLite error; `MainWindow` catches it to show the message in a `QMessageBox`.
+
+### `ValidationException`
+
+Derived from `std::runtime_error`. Thrown by `PriorityTask`, `TaskWithDate` and `TaskDialog` when a value is not valid (empty title, unknown priority, date that does not exist).
 
 ---
 
@@ -190,8 +195,12 @@ To-Do-List/
 │   ├── PriorityTask.hpp
 │   ├── Task.hpp
 │   ├── TaskDialog.hpp
+│   ├── TaskItemDelegate.hpp
 │   ├── TaskList.hpp
-│   └── TaskWithDate.hpp
+│   ├── TaskWithDate.hpp
+│   ├── Theme.hpp
+│   ├── UiText.hpp
+│   └── ValidationException.hpp
 │
 ├── src/
 │   ├── DatabaseManager.cpp
@@ -202,6 +211,7 @@ To-Do-List/
 │   ├── PriorityTask.cpp
 │   ├── Task.cpp
 │   ├── TaskDialog.cpp
+│   ├── TaskItemDelegate.cpp
 │   ├── TaskList.cpp
 │   ├── TaskWithDate.cpp
 │   ├── main.cpp          (console program)
@@ -284,10 +294,11 @@ This creates the following programs inside `build/`:
 
 ### Qt window (`todo-gui`)
 
-* **Add** opens `TaskDialog`: choose the type (Normal, With priority, With due date), write the title and description, choose the status, and press OK.
-* **Edit** opens the selected task (or double-click it) to change its title, description, status, priority or due date. The type cannot be changed.
-* **Delete** removes the selected task after asking for confirmation.
-* **Export CSV** asks for a file name and saves every task in a `.csv` file.
+* **Nueva tarea** opens `TaskDialog`: choose the type (Normal, Con prioridad, Con fecha límite), write the title and description, choose the status, and press **Guardar**.
+* **Editar** opens the selected task (or double-click it) to change its title, description, status, priority or due date. The type cannot be changed.
+* **Eliminar** removes the selected task after asking for confirmation.
+* **Importar CSV** reads a `.csv` (for example one made with **Exportar CSV**) and saves its tasks in the database.
+* **Exportar CSV** asks for a file name and saves every task in a `.csv` file.
 * Close the window and open it again: the tasks are still there.
 
 ### Console (`todo-console`)
