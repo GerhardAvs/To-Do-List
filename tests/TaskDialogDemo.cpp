@@ -1,6 +1,7 @@
 // Small program to try TaskDialog without waiting for MainWindow.
 // It opens the dialog, and if you press OK it opens it again in edit mode
 // with the task you just created.
+#include "AppStyle.hpp"
 #include "TaskDialog.hpp"
 
 #include <QApplication>
@@ -8,6 +9,7 @@
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
+    AppStyle::install(app);
 
     TaskDialog createDialog;
     if (createDialog.exec() != QDialog::Accepted) {

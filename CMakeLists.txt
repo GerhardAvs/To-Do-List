@@ -4,6 +4,8 @@ project(ToDoList LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+# compile_commands.json lets editors (clangd) find the Qt and include/ headers.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Model classes (no Qt, no console): shared by every program.
 add_library(todo_model STATIC
@@ -14,6 +16,8 @@ add_library(todo_model STATIC
     src/FileManager.cpp
 )
 target_include_directories(todo_model PUBLIC include)
+# rapidcsv: header-only CSV library (BSD-3), used only inside FileManager.cpp.
+target_include_directories(todo_model SYSTEM PRIVATE third_party/rapidcsv)
 
 add_executable(priority-test tests/PriorityTaskTest.cpp)
 target_link_libraries(priority-test PRIVATE todo_model)
@@ -35,20 +39,25 @@ target_link_libraries(todo-console PRIVATE todo_db)
 add_executable(database-test tests/DatabaseManagerTest.cpp)
 target_link_libraries(database-test PRIVATE todo_db)
 
+# Loads styles/main.qss at runtime; the source path is the last place where it is searched.
+add_library(todo_style STATIC src/AppStyle.cpp)
+target_link_libraries(todo_style PUBLIC todo_model Qt6::Widgets)
+target_compile_definitions(todo_style PRIVATE TODO_STYLE_FILE="${CMAKE_SOURCE_DIR}/styles/main.qss")
+
 add_executable(task-dialog-demo
     tests/TaskDialogDemo.cpp
     src/TaskDialog.cpp
     include/TaskDialog.hpp   # listed so AUTOMOC finds Q_OBJECT
 )
-target_link_libraries(task-dialog-demo PRIVATE todo_model Qt6::Widgets)
+target_link_libraries(task-dialog-demo PRIVATE todo_style)
 
 # Main window of the Qt app (MainWindow + TaskDialog).
 add_executable(todo-gui
     src/mainGui.cpp
     src/MainWindow.cpp
     include/MainWindow.hpp   # listed so AUTOMOC finds Q_OBJECT
-    src/TaskItemDelegate.cpp
+    src/TaskRow.cpp
     src/TaskDialog.cpp
     include/TaskDialog.hpp
 )
-target_link_libraries(todo-gui PRIVATE todo_db Qt6::Widgets)
+target_link_libraries(todo-gui PRIVATE todo_db todo_style)

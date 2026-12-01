@@ -1,0 +1,285 @@
+/*
+ * Dark theme of the To-Do List (Qt Style Sheet, similar to CSS).
+ *
+ * It is loaded from this file when the app starts (AppStyle::install) and
+ * reloaded automatically when the file is saved, so changes here never need
+ * a recompilation.
+ *
+ * Palette
+ *   background  #1b1a19    text        #f2f1ef    muted text  #a8a49f
+ *   border      #33312f    accent      #8f97ff    danger      #ff7b72
+ *   pending     #f5b942    in progress #7f89ff    completed   #4cc46a
+ */
+
+/* ------------------------------------------------------------ general */
+
+QMainWindow, QDialog, QMessageBox {
+    background: #1b1a19;
+}
+
+QWidget {
+    color: #f2f1ef;
+    font-size: 10.5pt;
+}
+
+QToolTip {
+    background: #2a2928;
+    color: #f2f1ef;
+    border: 1px solid #3d3b39;
+}
+
+QStatusBar {
+    color: #a8a49f;
+}
+
+QStatusBar::item {
+    border: none;
+}
+
+QFrame#separator {
+    background: #33312f;
+    border: none;
+    min-height: 1px;
+    max-height: 1px;
+}
+
+/* ------------------------------------------------------------ header */
+
+QLabel#titleLabel {
+    font-size: 24pt;
+    font-weight: 700;
+}
+
+QLabel#countPill {
+    color: #d4d1cd;
+    background: #232221;
+    border: 1px solid #3d3b39;
+    border-radius: 12px;
+    padding: 2px 12px;
+    min-height: 20px;   /* radius must be at most half of the height, or Qt draws square corners */
+}
+
+QLabel#emptyLabel {
+    color: #a8a49f;
+    font-size: 11pt;
+}
+
+/* ------------------------------------------------------------ buttons */
+
+QPushButton {
+    background: transparent;
+    color: #f2f1ef;
+    border: 1px solid #4a4845;
+    border-radius: 10px;
+    padding: 8px 18px;
+}
+
+QPushButton:hover   { background: #2a2928; }
+QPushButton:pressed { background: #33312f; }
+
+QPushButton:disabled {
+    color: #6f6b67;
+    border-color: #33312f;
+    background: transparent;
+}
+
+/* Main action: "+ Nueva tarea" and "Guardar". */
+QPushButton#primaryButton {
+    background: #8f97ff;
+    color: #15152e;
+    border: none;
+    font-weight: 600;
+    padding: 9px 20px;
+}
+
+QPushButton#primaryButton:hover   { background: #a4abff; }
+QPushButton#primaryButton:pressed { background: #7c85f5; }
+
+/* "Editar". */
+QPushButton#secondaryButton {
+    background: #3a3a42;
+    border: 1px solid #3a3a42;
+}
+
+QPushButton#secondaryButton:hover { background: #45454f; }
+
+QPushButton#secondaryButton:disabled {
+    background: #26252a;
+    border-color: #26252a;
+    color: #6f6b67;
+}
+
+/* "Eliminar". */
+QPushButton#dangerButton:hover {
+    color: #ff7b72;
+    border-color: #ff7b72;
+    background: transparent;
+}
+
+/* ------------------------------------------------------------ task list */
+
+QListWidget {
+    background: transparent;
+    border: none;
+    outline: 0;
+}
+
+QListWidget::item {
+    border-bottom: 1px solid #33312f;
+    margin: 0px 2px;
+}
+
+QListWidget::item:hover {
+    background: #232221;
+    border-radius: 10px;
+}
+
+QListWidget::item:selected {
+    background: #2b2b31;
+    border-left: 4px solid #8f97ff;
+    border-radius: 10px;
+}
+
+/* One row (TaskRow): title, description and the status pill. */
+QLabel#taskTitle {
+    font-size: 13.5pt;
+    font-weight: 700;
+    padding: 14px 0px 0px 18px;
+}
+
+QLabel#taskTitle[status="completed"] {
+    color: #a8a49f;
+}
+
+/* Rows without description: the title also gets the bottom padding. */
+QLabel#taskTitle[compact="true"] {
+    padding: 18px 0px 18px 18px;
+}
+
+QLabel#taskDescription {
+    color: #a8a49f;
+    padding: 2px 0px 14px 18px;
+}
+
+QFrame#statusPill {
+    border: 1px solid #484643;
+    border-radius: 17px;
+    min-height: 32px;
+    max-height: 32px;
+    margin-right: 16px;
+}
+
+QLabel#statusDot {
+    min-width: 10px;
+    max-width: 10px;
+    min-height: 10px;
+    max-height: 10px;
+    border-radius: 5px;
+    margin-left: 16px;
+}
+
+QLabel#statusDot[status="pending"]    { background: #f5b942; }
+QLabel#statusDot[status="inProgress"] { background: #7f89ff; }
+QLabel#statusDot[status="completed"]  { background: #4cc46a; }
+
+QLabel#statusText {
+    font-weight: 600;
+    padding: 0px 16px 0px 10px;
+}
+
+QFrame#pillDivider {
+    background: #484643;
+    min-width: 1px;
+    max-width: 1px;
+}
+
+QLabel#detailText {
+    color: #a8a49f;
+    padding: 0px 16px;
+}
+
+QLabel#detailText[tone="danger"]  { color: #ff7b72; }
+QLabel#detailText[tone="warning"] { color: #f5b942; }
+
+/* ------------------------------------------------------------ dialog inputs */
+
+QLineEdit, QPlainTextEdit, QComboBox, QDateEdit {
+    background: #252423;
+    color: #f2f1ef;
+    border: 1px solid #3d3b39;
+    border-radius: 8px;
+    padding: 6px 8px;
+    min-height: 22px;
+    selection-background-color: #8f97ff;
+    selection-color: #15152e;
+}
+
+QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QDateEdit:focus {
+    border-color: #8f97ff;
+}
+
+QPlainTextEdit {
+    min-height: 64px;
+}
+
+QComboBox:disabled {
+    color: #8a8681;
+    background: #201f1e;
+}
+
+QComboBox::drop-down, QDateEdit::drop-down {
+    border: none;
+    width: 24px;
+}
+
+QComboBox QAbstractItemView {
+    background: #252423;
+    border: 1px solid #3d3b39;
+    outline: 0;
+    selection-background-color: #3a3a42;
+    selection-color: #f2f1ef;
+}
+
+QCalendarWidget QWidget#qt_calendar_navigationbar {
+    background: #2a2928;
+}
+
+QCalendarWidget QToolButton {
+    color: #f2f1ef;
+    background: transparent;
+    padding: 4px;
+}
+
+QCalendarWidget QAbstractItemView {
+    background: #252423;
+    color: #f2f1ef;
+    outline: 0;
+    selection-background-color: #8f97ff;
+    selection-color: #15152e;
+}
+
+/* ------------------------------------------------------------ scroll bar */
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical {
+    background: #3d3b39;
+    border-radius: 4px;
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #4d4b48;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: transparent;
+}

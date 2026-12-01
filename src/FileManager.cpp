@@ -5,9 +5,12 @@
 #include "TaskWithDate.hpp"
 #include "ValidationException.hpp"
 
+#include <rapidcsv.h>
+
 #include <algorithm>
 #include <cctype>
 #include <ctime>
+#include <exception>
 #include <fstream>
 #include <sstream>
 
@@ -18,6 +21,16 @@ constexpr std::size_t timestampBufferSize = 20;
 
 /** @brief Bytes that mark a UTF-8 file, so Excel reads accents correctly. */
 const char* const utf8Bom = "\xEF\xBB\xBF";
+
+/**
+ * @brief rapidcsv settings shared by export and import.
+ *
+ * No row or column is treated as a label (the header is handled here), cells
+ * are quoted automatically when needed, rows end with \r\n, and line breaks
+ * inside quoted cells are allowed.
+ */
+const rapidcsv::LabelParams noLabels(-1, -1);
+const rapidcsv::SeparatorParams csvFormat(',', false, true, true, true);
 
 /**
  * @brief Builds the current local date and time as text.
@@ -36,98 +49,6 @@ std::string currentTimestamp() {
     std::strftime(buffer, timestampBufferSize, "%Y-%m-%d %H:%M:%S", local);
 
     return std::string(buffer);
-}
-
-/**
- * @brief Prepares a value to be written as one CSV field.
- *
- * Fields with commas, quotes or line breaks go between quotes and their
- * quotes are doubled, as the CSV format requires.
- *
- * @param value Raw text.
- * @return Text ready to be placed between commas.
- */
-std::string csvField(const std::string& value) {
-    if (value.find_first_of(",\"\n\r") == std::string::npos) {
-        return value;
-    }
-
-    std::string escaped = "\"";
-    for (const char character : value) {
-        if (character == '"') {
-            escaped += "\"\"";
-        } else {
-            escaped += character;
-        }
-    }
-    escaped += '"';
-
-    return escaped;
-}
-
-/**
- * @brief Splits the text of a CSV file into rows of fields.
- *
- * Understands quoted fields with commas, doubled quotes and line breaks,
- * and both \r\n and \n line endings. Empty lines are skipped.
- *
- * @param text Whole content of the file, without the BOM.
- * @param filePath Path of the file, for the error message.
- * @return Every row with its fields.
- * @throws FileException If a quoted field never closes.
- */
-std::vector<std::vector<std::string>> parseCsv(const std::string& text, const std::string& filePath) {
-    std::vector<std::vector<std::string>> rows;
-    std::vector<std::string> row;
-    std::string field;
-    bool inQuotes = false;
-
-    const auto endRow = [&]() {
-        row.push_back(field);
-        field.clear();
-
-        const bool isEmptyLine = row.size() == 1 && row[0].empty();
-        if (!isEmptyLine) {
-            rows.push_back(row);
-        }
-        row.clear();
-    };
-
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const char character = text[i];
-
-        if (inQuotes) {
-            if (character == '"' && i + 1 < text.size() && text[i + 1] == '"') {
-                field += '"';
-                ++i;
-            } else if (character == '"') {
-                inQuotes = false;
-            } else {
-                field += character;
-            }
-        } else if (character == '"') {
-            inQuotes = true;
-        } else if (character == ',') {
-            row.push_back(field);
-            field.clear();
-        } else if (character == '\r') {
-            // Ignored: the \n that follows ends the row.
-        } else if (character == '\n') {
-            endRow();
-        } else {
-            field += character;
-        }
-    }
-
-    if (inQuotes) {
-        throw FileException(filePath, "The CSV file has a quoted field that never closes");
-    }
-
-    if (!field.empty() || !row.empty()) {
-        endRow();
-    }
-
-    return rows;
 }
 
 /**
@@ -253,8 +174,10 @@ void FileManager::exportToCsv(const std::vector<std::unique_ptr<Task>>& tasks, c
         throw FileException(filePath, "Could not open the CSV file");
     }
 
-    file << utf8Bom << "Type,Title,Description,Status,Created,Priority,Due date\r\n";
+    rapidcsv::Document document("", noLabels, csvFormat);
+    document.InsertRow<std::string>(0, {"Type", "Title", "Description", "Status", "Created", "Priority", "Due date"});
 
+    std::size_t row = 1;
     for (const auto& task : tasks) {
         std::string priority;
         std::string dueDate;
@@ -267,14 +190,14 @@ void FileManager::exportToCsv(const std::vector<std::unique_ptr<Task>>& tasks, c
             dueDate = dateTask->getDate();
         }
 
-        file << csvField(task->getTypeName()) << ','
-             << csvField(task->getTitle()) << ','
-             << csvField(task->getDescription()) << ','
-             << csvField(statusToString(task->getStatus())) << ','
-             << csvField(task->getCreationDate()) << ','
-             << csvField(priority) << ','
-             << csvField(dueDate) << "\r\n";
+        document.InsertRow<std::string>(row++, {task->getTypeName(), task->getTitle(), task->getDescription(),
+                                                statusToString(task->getStatus()), task->getCreationDate(),
+                                                priority, dueDate});
     }
+
+    // rapidcsv writes the rows (quoting the cells that need it); the BOM goes first for Excel.
+    file << utf8Bom;
+    document.Save(file);
 
     file.flush();
     if (!file) {
@@ -296,28 +219,27 @@ std::vector<std::unique_ptr<Task>> FileManager::importFromCsv(const std::string&
         throw FileException(filePath, "Could not open the CSV file");
     }
 
-    std::ostringstream content;
-    content << file.rdbuf();
-    if (file.bad()) {
-        throw FileException(filePath, "Could not read the CSV file");
+    // rapidcsv reads the rows, skips the UTF-8 BOM and empty lines, and removes the quotes.
+    rapidcsv::Document document;
+    try {
+        document = rapidcsv::Document(file, noLabels, csvFormat, rapidcsv::ConverterParams(),
+                                      rapidcsv::LineReaderParams(false, '#', true));
+    } catch (const std::exception& error) {
+        throw FileException(filePath, std::string("Could not read the CSV file (") + error.what() + ")");
     }
 
-    std::string text = content.str();
-    if (text.rfind(utf8Bom, 0) == 0) {
-        text.erase(0, std::char_traits<char>::length(utf8Bom));
-    }
-
-    const std::vector<std::vector<std::string>> rows = parseCsv(text, filePath);
     std::vector<std::unique_ptr<Task>> tasks;
 
-    for (std::size_t i = 0; i < rows.size(); ++i) {
-        const bool isHeader = i == 0 && normalized(rows[i][0]) == "type";
+    for (std::size_t i = 0; i < document.GetRowCount(); ++i) {
+        const std::vector<std::string> row = document.GetRow<std::string>(i);
+
+        const bool isHeader = i == 0 && !row.empty() && normalized(row[0]) == "type";
         if (isHeader) {
             continue;
         }
 
         try {
-            tasks.push_back(taskFromCsvRow(rows[i]));
+            tasks.push_back(taskFromCsvRow(row));
         } catch (const ValidationException& error) {
             throw FileException(filePath, "Row " + std::to_string(i + 1) + " is not valid (" + error.what() + ")");
         }

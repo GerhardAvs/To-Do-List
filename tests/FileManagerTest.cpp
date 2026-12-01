@@ -60,11 +60,11 @@ int main() {
     std::cout << "exportToCsv()\n";
     files.exportToCsv(list.getTasks(), csvPath);
     const std::string csv = readFile(csvPath);
-    check(csv.rfind("\xEF\xBB\xBF" "Type,Title,Description,Status,Created,Priority,Due date\r\n", 0) == 0,
+    check(csv.rfind("\xEF\xBB\xBF" "Type,Title,Description,Status,Created,Priority,\"Due date\"\r\n", 0) == 0,
           "starts with the UTF-8 BOM and the header row");
-    check(csv.find("Normal,Comprar pan,\"En la tienda, la de la esquina\",Pending,") != std::string::npos,
+    check(csv.find("Normal,\"Comprar pan\",\"En la tienda, la de la esquina\",Pending,") != std::string::npos,
           "a description with a comma goes between quotes");
-    check(csv.find("Entregar fase 3,\"Subir el \"\"proyecto\"\"\",In progress,") != std::string::npos,
+    check(csv.find("\"Entregar fase 3\",\"Subir el \"\"proyecto\"\"\",\"In progress\",") != std::string::npos,
           "quotes inside a field are doubled");
     check(csv.find(",High,\r\n") != std::string::npos, "priority column filled only for the priority task");
     check(csv.find(",Completed,") != std::string::npos && csv.find(",2026-11-26\r\n") != std::string::npos,

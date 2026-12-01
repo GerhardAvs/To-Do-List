@@ -2,7 +2,6 @@
 
 #include "PriorityTask.hpp"
 #include "TaskWithDate.hpp"
-#include "Theme.hpp"
 #include "UiText.hpp"
 #include "ValidationException.hpp"
 
@@ -83,7 +82,6 @@ void TaskDialog::buildUi() {
 
     this->descriptionEdit = new QPlainTextEdit(this);
     this->descriptionEdit->setPlaceholderText(tr("Detalles (opcional)"));
-    this->descriptionEdit->setMinimumHeight(80);
     this->descriptionEdit->setMaximumHeight(110);
 
     this->statusCombo = new QComboBox(this);
@@ -133,11 +131,6 @@ void TaskDialog::buildUi() {
     layout->setSpacing(20);
     layout->addLayout(form);
     layout->addWidget(this->buttons);
-
-    // Same dark theme as the main window, also when the dialog is opened alone (demo).
-    if (this->parentWidget() == nullptr) {
-        this->setStyleSheet(Theme::styleSheet());
-    }
 
     connect(this->typeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &TaskDialog::onTypeChanged);

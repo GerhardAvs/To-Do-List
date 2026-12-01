@@ -16,9 +16,9 @@ class QPushButton;
 /**
  * @brief Main screen of the application. Shows every task of every type.
  *
- * It inherits from QMainWindow. Each row is drawn by TaskItemDelegate as a
- * card with the title, the description and a pill with the status and, for
- * priority or dated tasks, the priority or the due date.
+ * It inherits from QMainWindow. Each row is a TaskRow widget with the title,
+ * the description and a pill with the status and, for priority or dated
+ * tasks, the priority or the due date. The look comes from styles/main.qss.
  *
  * Every change is saved in the SQLite database (tasks.db) and written to the
  * log (log.txt). Errors are shown in a QMessageBox and never close the app.

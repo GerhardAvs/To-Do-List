@@ -3,8 +3,7 @@
 #include "DatabaseException.hpp"
 #include "FileException.hpp"
 #include "TaskDialog.hpp"
-#include "TaskItemDelegate.hpp"
-#include "Theme.hpp"
+#include "TaskRow.hpp"
 #include "UiText.hpp"
 
 #include <QFileDialog>
@@ -96,12 +95,13 @@ void MainWindow::showError(const QString& title, const std::string& message) {
 /**
  * @brief Creates the widgets, the layout and the signal connections.
  *
- * Header: title, task counter and "Nueva tarea". Middle: the task list drawn
- * by TaskItemDelegate. Bottom: edit and delete on the left, CSV on the right.
+ * Header: title, task counter and "Nueva tarea". Middle: the task list, one
+ * TaskRow per task. Bottom: edit and delete on the left, CSV on the right.
+ * The look (colors, paddings, fonts) comes from styles/main.qss, loaded by
+ * AppStyle in mainGui.cpp; here each widget only gets its objectName.
  */
 void MainWindow::buildUi() {
     this->setWindowTitle(tr("To-Do List"));
-    this->setStyleSheet(Theme::styleSheet());
     this->resize(900, 640);
     this->setMinimumSize(720, 480);
 
@@ -113,7 +113,6 @@ void MainWindow::buildUi() {
 
     this->countLabel = new QLabel(central);
     this->countLabel->setObjectName(QStringLiteral("countPill"));
-    this->countLabel->setFixedHeight(26);
 
     this->addButton = new QPushButton(tr("+  Nueva tarea"), central);
     this->addButton->setObjectName(QStringLiteral("primaryButton"));
@@ -128,7 +127,6 @@ void MainWindow::buildUi() {
 
     // Task list.
     this->taskListWidget = new QListWidget(central);
-    this->taskListWidget->setItemDelegate(new TaskItemDelegate(this->taskListWidget));
     this->taskListWidget->setSelectionMode(QAbstractItemView::SingleSelection);
     this->taskListWidget->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     this->taskListWidget->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -186,7 +184,7 @@ void MainWindow::buildUi() {
 /**
  * @brief Clears the list widget and fills it again from the TaskList.
  *
- * TaskItemDelegate::fill() stores the data of each task in its row.
+ * Each row shows a TaskRow widget, styled by styles/main.qss.
  */
 void MainWindow::refreshList() {
     const int previousRow = this->taskListWidget->currentRow();
@@ -195,7 +193,10 @@ void MainWindow::refreshList() {
 
     for (const auto& task : this->taskList.getTasks()) {
         auto* item = new QListWidgetItem(this->taskListWidget);
-        TaskItemDelegate::fill(item, *task);
+        auto* row = new TaskRow(*task);
+
+        item->setSizeHint(row->sizeHint());
+        this->taskListWidget->setItemWidget(item, row);
     }
 
     const int count = this->taskList.getTaskCount();

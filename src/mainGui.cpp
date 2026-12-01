@@ -1,3 +1,4 @@
+#include "AppStyle.hpp"
 #include "MainWindow.hpp"
 
 #include <QApplication>
@@ -18,6 +19,9 @@
  */
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
+
+    // Colors, paddings and fonts come from styles/main.qss (no recompilation needed to change them).
+    AppStyle::install(app);
 
     try {
         MainWindow window;

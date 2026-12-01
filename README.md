@@ -15,7 +15,7 @@ The project consists of building a **To-Do List application** that allows users 
 | Phase       | Content                                    | Status         | Limit date (2026) | Score |
 | ----------- | ------------------------------------------ | -------------- | ----------------- | ----- |
 | **Phase 1** | OOP fundamentals and in-memory CRUD        | 🟢 Done        | Sep 18th          | 94%   |
-| **Phase 2** | Inheritance, polymorphism, and overloading | 🟢 Done        | Oct 22nd          | —     |
+| **Phase 2** | Inheritance, polymorphism, and overloading | 🟢 Done        | Oct 22nd          | 96%   |
 | **Phase 3** | Database, file handling, and exceptions    | 🟢 Done        | Nov 26th          | —     |
 
 ---
@@ -130,7 +130,7 @@ Helper class that reads console input and never returns invalid data (numbers ou
 
 ### `MainWindow` (derived from `QMainWindow`)
 
-Main screen of the Qt version (in Spanish). Each row is drawn by `TaskItemDelegate` (derived from `QStyledItemDelegate`, overrides `paint()` and `sizeHint()`): title, description, and a pill with a colored dot for the status plus the priority or the due date. Overdue dates are shown in red. Buttons: **Nueva tarea**, **Editar** (opens the selected task in `TaskDialog`; double-clicking a task does the same), **Eliminar** (asks for confirmation), **Importar CSV** and **Exportar CSV**. Colors and the style sheet live in `Theme.hpp`; the Spanish labels in `UiText.hpp`.
+Main screen of the Qt version (in Spanish). Each row is a `TaskRow` widget (labels and frames with an `objectName`): title, description, and a pill with a colored dot for the status plus the priority or the due date. Overdue dates are shown in red. Buttons: **Nueva tarea**, **Editar** (opens the selected task in `TaskDialog`; double-clicking a task does the same), **Eliminar** (asks for confirmation), **Importar CSV** and **Exportar CSV**. Colors, fonts, sizes and paddings live in **`styles/main.qss`** (Qt Style Sheet, similar to CSS). `AppStyle` loads it when the app starts and applies it again every time the file is saved, so the look can be changed without recompiling. The Spanish labels are in `UiText.hpp`.
 
 Each action is saved in the database first; the list changes only if the database accepted it. Then the action is written to `log.txt`. If the database cannot be opened when the app starts, the window shows the error and keeps working with the tasks in memory.
 
@@ -150,8 +150,8 @@ Uses **QtSql** with **SQLite** (`tasks.db`). Every query uses `prepare()` + `bin
 
 `FileManager` uses `std::ofstream`, so it has no Qt dependency.
 
-* `exportToCsv()`: writes every task to a `.csv` file with a UTF-8 BOM and quoted fields when needed.
-* `importFromCsv()`: reads a `.csv` with the same columns (header and BOM optional, English or Spanish names). If any row is invalid it throws `FileException` and nothing is imported.
+* `exportToCsv()`: writes every task to a `.csv` file with a UTF-8 BOM. The rows are written with **rapidcsv**, which quotes the fields that need it.
+* `importFromCsv()`: reads a `.csv` with the same columns using **rapidcsv** (header and BOM optional, English or Spanish names). If any row is invalid it throws `FileException` and nothing is imported.
 * `logAction()`: appends a line like `2026-11-25 20:31:07 | ADDED | Buy bread (Normal)` to `log.txt`.
 
 Both throw `FileException` (derived from `std::runtime_error`) with the path of the file that failed.
@@ -185,6 +185,7 @@ To-Do-List/
 │       └── kanban.md
 │
 ├── include/
+│   ├── AppStyle.hpp
 │   ├── DatabaseException.hpp
 │   ├── DatabaseManager.hpp
 │   ├── FileException.hpp
@@ -195,14 +196,14 @@ To-Do-List/
 │   ├── PriorityTask.hpp
 │   ├── Task.hpp
 │   ├── TaskDialog.hpp
-│   ├── TaskItemDelegate.hpp
 │   ├── TaskList.hpp
+│   ├── TaskRow.hpp
 │   ├── TaskWithDate.hpp
-│   ├── Theme.hpp
 │   ├── UiText.hpp
 │   └── ValidationException.hpp
 │
 ├── src/
+│   ├── AppStyle.cpp
 │   ├── DatabaseManager.cpp
 │   ├── FileManager.cpp
 │   ├── InputValidator.cpp
@@ -211,11 +212,17 @@ To-Do-List/
 │   ├── PriorityTask.cpp
 │   ├── Task.cpp
 │   ├── TaskDialog.cpp
-│   ├── TaskItemDelegate.cpp
 │   ├── TaskList.cpp
+│   ├── TaskRow.cpp
 │   ├── TaskWithDate.cpp
 │   ├── main.cpp          (console program)
 │   └── mainGui.cpp       (Qt program)
+│
+├── styles/
+│   └── main.qss          (look of the Qt windows, loaded at runtime)
+│
+├── third_party/
+│   └── rapidcsv/         (CSV library, header-only)
 │
 └── tests/
     ├── DatabaseManagerTest.cpp
@@ -244,6 +251,7 @@ To-Do-List/
 * **CMake** (3.16 or newer)
 * **Qt 6** (Widgets and Sql)
 * **SQLite** (through the Qt `QSQLITE` driver)
+* **rapidcsv** (header-only CSV library, BSD-3, in `third_party/rapidcsv/`) for reading and writing CSV files
 * **Git**
 * **GitHub**
 * **Trello (Kanban)**
